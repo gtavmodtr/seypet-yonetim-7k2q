@@ -86,6 +86,10 @@
   .modal-tablo { width: 100%; border-collapse: collapse; margin-top: 10px; min-width: 0; }
   .modal-tablo th, .modal-tablo td { padding: 6px; border-bottom: 1px solid var(--border); text-align: right; }
   .modal-tablo td:first-child, .modal-tablo th:first-child { text-align: left; color: var(--muted); }
+  .mBolum { margin: 16px 0 6px; font-size: 0.85rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
+  .mIadeEkle { display: grid; grid-template-columns: 1.2fr 1.4fr 1fr 1fr 1fr auto; gap: 6px; margin-top: 10px; align-items: center; }
+  .mIadeEkle input { width: 100%; text-align: left; min-width: 0; font-size: 0.85rem; }
+  .modal-tablo input { text-align: left; }
   .modal-alt { display: flex; justify-content: flex-end; gap: 10px; margin-top: 16px; }
   .logo { display: flex; align-items: center; gap: 10px; margin-bottom: 12px; }
   .logo-yazi { display: flex; flex-direction: column; line-height: 1; }
@@ -519,10 +523,29 @@
         <thead><tr><th></th><th>Nakit</th><th>Kredi Kartı</th><th>AdBlue</th><th>TEKEL %0</th><th>GIDA %1</th><th>İÇECEK %10</th><th>MUH.MAL %20</th></tr></thead>
         <tbody>${satirlar}</tbody>
       </table>
+      <h3 class="mBolum">İade Ürün</h3>
+      <table class="modal-tablo">
+        <thead><tr><th>Barkod</th><th>Ürün</th><th>Fiyat</th><th>Tarih</th><th>Saat</th><th></th></tr></thead>
+        <tbody id="mIadeGovde"></tbody>
+      </table>
+      <div class="mIadeEkle">
+        <input id="mYBarkod" placeholder="Barkod">
+        <input id="mYUrun" placeholder="Ürün adı">
+        <input class="tutar" id="mYFiyat" placeholder="Fiyat">
+        <input type="date" id="mYTarih">
+        <input type="time" id="mYSaat">
+        <button class="secondary kucuk" onclick="mIadeEkle()">İade Ekle</button>
+      </div>
       <div class="modal-alt">
         <button class="secondary" onclick="modalKapat()">İptal</button>
         <button onclick="duzenleKaydet()">Kaydet</button>
       </div>`;
+    mIadeListe = (d.iadeler || []).map(x => ({ ...x }));
+    mIadeCiz();
+    const simdi = new Date();
+    document.getElementById('mYTarih').value = bugunStr();
+    document.getElementById('mYSaat').value =
+      String(simdi.getHours()).padStart(2, '0') + ':' + String(simdi.getMinutes()).padStart(2, '0');
     document.getElementById('modal').style.display = 'flex';
   }
 
@@ -536,7 +559,8 @@
     const yeniVeri = {
       personel: document.getElementById('mPersonel').value.trim(),
       cikan: document.getElementById('mCikan').value.trim(),
-      z: zler
+      z: zler,
+      iadeler: mIadeOku()
     };
     try {
       const r = await fetch(kayitUrl(duzenlenen), {
@@ -779,6 +803,65 @@
       el.dispatchEvent(new Event('input', { bubbles: true }));
     }
   });
+  // ---- Düzenleme penceresi: iade listesi ----
+  let mIadeListe = [];
+
+  function mIadeOku() {
+    return mIadeListe.map((x, i) => {
+      const al = a => document.querySelector(`#modal [data-ia="${i}"][data-alan="${a}"]`);
+      return {
+        barkod: al('barkod').value.trim(),
+        urun: al('urun').value.trim(),
+        fiyat: pf(al('fiyat').value),
+        tarih: al('tarih').value,
+        saat: al('saat').value
+      };
+    });
+  }
+
+  function mIadeCiz() {
+    const govde = document.getElementById('mIadeGovde');
+    if (mIadeListe.length === 0) {
+      govde.innerHTML = '<tr><td colspan="6" class="bos">Bu gün için iade kaydı yok.</td></tr>';
+      return;
+    }
+    govde.innerHTML = mIadeListe.map((x, i) => `
+      <tr>
+        <td><input data-ia="${i}" data-alan="barkod" value="${kacis(x.barkod || '')}"></td>
+        <td><input data-ia="${i}" data-alan="urun" value="${kacis(x.urun || '')}"></td>
+        <td><input class="tutar" data-ia="${i}" data-alan="fiyat" value="${kacis(tutarBicimle(String(x.fiyat || '')))}"></td>
+        <td><input type="date" data-ia="${i}" data-alan="tarih" value="${kacis(x.tarih || '')}"></td>
+        <td><input type="time" data-ia="${i}" data-alan="saat" value="${kacis(x.saat || '')}"></td>
+        <td><button class="danger kucuk" onclick="mIadeSil(${i})">Sil</button></td>
+      </tr>`).join('');
+  }
+
+  function mIadeEkle() {
+    const barkod = document.getElementById('mYBarkod').value.trim();
+    const fiyat = pf(document.getElementById('mYFiyat').value);
+    if (!barkod) { uyari('Barkod numarası girin.'); return; }
+    if (!(fiyat > 0)) { uyari('Ürün fiyatını girin.'); return; }
+    mIadeListe = mIadeOku();
+    mIadeListe.push({
+      barkod: barkod,
+      urun: document.getElementById('mYUrun').value.trim(),
+      fiyat: fiyat,
+      tarih: document.getElementById('mYTarih').value,
+      saat: document.getElementById('mYSaat').value
+    });
+    document.getElementById('mYBarkod').value = '';
+    document.getElementById('mYUrun').value = '';
+    document.getElementById('mYFiyat').value = '';
+    mIadeCiz();
+  }
+
+  async function mIadeSil(i) {
+    if (!(await onay('Bu iade kaydı silinsin mi?'))) return;
+    mIadeListe = mIadeOku();
+    mIadeListe.splice(i, 1);
+    mIadeCiz();
+  }
+
   tarihInput.addEventListener('change', yenile);
   tarihInput.value = sonBugun;
   pKasaDoldur();
