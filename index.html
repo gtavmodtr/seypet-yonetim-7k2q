@@ -754,10 +754,15 @@
         { cache: 'no-store', headers: { apikey: BULUT_ANAHTAR, Authorization: 'Bearer ' + BULUT_ANAHTAR } });
       if (!ra.ok) { uyari('Ek açık kayıtları alınamadı (' + ra.status + ')'); return; }
       const acikKayitlari = await ra.json();
-      const gr = await fetch(BULUT_URL + '/rest/v1/gunluk_acik?select=tarih,kasa_id,personel,fark' +
-                             '&and=(tarih.gte.' + a + ',tarih.lte.' + b + ')&order=tarih.asc',
-        { cache: 'no-store', headers: { apikey: BULUT_ANAHTAR, Authorization: 'Bearer ' + BULUT_ANAHTAR } });
-      const gunlukListe = gr.ok ? await gr.json() : [];
+      // Gün sonu kasa farkları, rapordaki ile aynı kaynaktan (kasa kayıtlarından) hesaplanır
+      const gunlukListe = satirlar
+        .map(x => ({
+          tarih: x.tarih,
+          kasa_id: x.kasa_id,
+          personel: x.personel || (x.veri && x.veri.personel) || '',
+          fark: hesaplar(x.veri || {}).fark
+        }))
+        .filter(x => Math.abs(pf(String(x.fark))) > 0.005);
       acikListesiCiz(acikKayitlari, gunlukListe);
       raporVeri = raporHesapla(satirlar, acikKayitlari);
       raporuCiz(raporVeri);
