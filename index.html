@@ -296,6 +296,13 @@
       <table>
         <thead><tr><th>Tarih</th><th>Personel</th><th>Tür</th><th>Tutar</th><th>Açıklama</th><th></th></tr></thead>
         <tbody id="acikGovde"></tbody>
+        <tfoot>
+          <tr>
+            <td colspan="3">Toplam (seçili aralık)</td>
+            <td id="acikToplamTutar">-</td>
+            <td id="acikToplamDetay" colspan="2">-</td>
+          </tr>
+        </tfoot>
       </table>
     </div>
   </section>
@@ -1009,6 +1016,14 @@
       satirlar.push({ tarih: x.tarih, html: `<tr><td>${kacis(x.tarih)}</td><td>${kacis(x.personel || '-')}</td><td>${tur}</td>` +
         `<td>${para.format(Math.abs(t))}</td><td>Gün sonu kasa farkı (${kacis(kasaAd)})</td><td></td></tr>` });
     });
+    const manuelTop = (liste || []).reduce((t, x) => t + pf(String(x.tutar)), 0);
+    const gunlukTop = (gunluk || []).reduce((t, x) => t + pf(String(x.fark)), 0);
+    const genelTop = manuelTop + gunlukTop;
+    const toplamEl = document.getElementById('acikToplamTutar');
+    toplamEl.textContent = farkHucre(genelTop).metin;
+    toplamEl.className = 'fark ' + farkHucre(genelTop).sinif;
+    document.getElementById('acikToplamDetay').textContent =
+      'Manuel: ' + farkHucre(manuelTop).metin + '   ·   Kasa farkı: ' + farkHucre(gunlukTop).metin;
     if (satirlar.length === 0) {
       govde.innerHTML = '<tr><td colspan="6" class="bos">Bu aralıkta açık / fazla kaydı yok.</td></tr>';
       return;
