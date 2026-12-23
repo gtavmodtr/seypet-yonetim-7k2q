@@ -131,6 +131,16 @@
 </style>
 </head>
 <body>
+<div id="girisEkrani" style="position:fixed;inset:0;background:#0b0b0d;display:flex;align-items:center;justify-content:center;z-index:999;">
+  <div style="background:#16161a;border:1px solid #2a2a33;border-top:3px solid #ff7a1a;border-radius:14px;padding:24px;width:min(90vw,340px);">
+    <h2 style="margin:0 0 12px;color:#ff7a1a;font-size:1.05rem;text-transform:uppercase;">Yönetici Girişi</h2>
+    <input type="password" id="girisSifre" placeholder="Şifre" onkeydown="if(event.key==='Enter')yoneticiGirisi()"
+           style="width:100%;font:inherit;padding:8px;border-radius:6px;border:1px solid #2a2a33;background:#1f1f25;color:#f5f5f5;">
+    <button onclick="yoneticiGirisi()"
+            style="margin-top:12px;width:100%;padding:10px;border:none;border-radius:6px;background:#ff7a1a;color:#111;font-weight:800;cursor:pointer;">Giriş</button>
+    <div id="girisHata" style="color:#ff4d4d;font-size:0.85rem;margin-top:8px;"></div>
+  </div>
+</div>
 <div class="wrap">
   <div class="logo">
     <svg width="64" height="64" viewBox="0 0 56 56" aria-hidden="true">
@@ -245,6 +255,25 @@
 </div>
 
 <script>
+  // ---- Yönetici girişi (şifre) ----
+  const YONETICI_OZET = '761a36d03d788022c3d85607d02a11a9dd70993cb4306263d664644c700e0512';
+  async function ozetAl(metin) {
+    const bayt = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(metin)));
+    return Array.from(bayt, b => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function yoneticiGirisi() {
+    const sifre = document.getElementById('girisSifre').value;
+    if ((await ozetAl('yonetim:' + sifre)) === YONETICI_OZET) {
+      sessionStorage.setItem('seypet-yonetici-giris', '1');
+      document.getElementById('girisEkrani').style.display = 'none';
+    } else {
+      document.getElementById('girisHata').textContent = 'Şifre hatalı.';
+    }
+  }
+  if (sessionStorage.getItem('seypet-yonetici-giris') === '1') {
+    document.getElementById('girisEkrani').style.display = 'none';
+  }
+
   const KASALAR = [
     { id: 'elbasi', ad: 'Elbaşı' },
     { id: 'gomec', ad: 'Gömeç' },
