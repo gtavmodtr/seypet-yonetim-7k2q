@@ -79,6 +79,16 @@
 </style>
 </head>
 <body>
+<div id="girisEkrani" style="position:fixed;inset:0;background:#030910;display:flex;align-items:center;justify-content:center;z-index:999;">
+  <div style="background:#0b1c28;border:1px solid #173a4f;border-top:3px solid #ff7a1a;border-radius:14px;padding:24px;width:min(90vw,340px);">
+    <h2 style="margin:0 0 12px;color:#ff7a1a;font-size:1.05rem;text-transform:uppercase;">Yönetici Girişi</h2>
+    <input type="password" id="girisSifre" placeholder="Şifre" onkeydown="if(event.key==='Enter')yoneticiGirisi()"
+           style="width:100%;font:inherit;padding:8px;border-radius:6px;border:1px solid #173a4f;background:#10283a;color:#f5f5f5;">
+    <button onclick="yoneticiGirisi()"
+            style="margin-top:12px;width:100%;padding:10px;border:none;border-radius:6px;background:#ff7a1a;color:#111;font-weight:800;cursor:pointer;">Giriş</button>
+    <div id="girisHata" style="color:#ff4d4d;font-size:0.85rem;margin-top:8px;"></div>
+  </div>
+</div>
 <div class="wrap">
   <header>
     <div class="marka">
@@ -502,8 +512,11 @@
     el.addEventListener('blur', () => { el.value = sayi(pf(el.value)); guncelle(); });
   });
 
-  // ---- Başlat ----
-  (async function baslat() {
+  // ---- Başlat (yalnızca giriş yapıldıktan sonra) ----
+  let basladi = false;
+  async function baslat() {
+    if (basladi) return;
+    basladi = true;
     try {
       await personelleriYukle();
       bulutVar = true;
@@ -523,7 +536,30 @@
     doldurSecim();
     await donemVerisiYukle();
     formuYaz();
-  })();
+  }
+
+  // ---- Yönetici girişi (yönetici paneliyle aynı şifre) ----
+  const YONETICI_OZET = '761a36d03d788022c3d85607d02a11a9dd70993cb4306263d664644c700e0512';
+  async function ozetAl(metin) {
+    const bayt = new Uint8Array(await crypto.subtle.digest('SHA-256', new TextEncoder().encode(metin)));
+    return Array.from(bayt, b => b.toString(16).padStart(2, '0')).join('');
+  }
+  async function yoneticiGirisi() {
+    const sifre = $('girisSifre').value;
+    if ((await ozetAl('yonetim:' + sifre)) === YONETICI_OZET) {
+      try { sessionStorage.setItem('seypet-yonetici-giris', '1'); } catch (e) { /* depolama kapalı */ }
+      $('girisEkrani').style.display = 'none';
+      baslat();
+    } else {
+      $('girisHata').textContent = 'Şifre hatalı.';
+    }
+  }
+  let oturumVar = false;
+  try { oturumVar = sessionStorage.getItem('seypet-yonetici-giris') === '1'; } catch (e) { oturumVar = false; }
+  if (oturumVar) {
+    $('girisEkrani').style.display = 'none';
+    baslat();
+  }
 </script>
 </body>
 </html>
