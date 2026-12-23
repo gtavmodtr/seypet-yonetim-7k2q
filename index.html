@@ -89,6 +89,9 @@
   .iade-hucre { cursor: pointer; text-decoration: underline dotted; }
   .iade-hucre:hover { color: var(--accent); }
   .iade-detay-bos { color: var(--muted); font-size: 0.9rem; }
+  .acik-form { display: grid; grid-template-columns: 1.3fr 1fr 0.8fr 1fr 1.5fr auto; gap: 6px; margin-bottom: 12px; }
+  .acik-form input, .acik-form select { width: 100%; min-width: 0; font: inherit; color: var(--text); background: var(--card-2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+  .acik-form button { padding: 6px 12px; font-size: 0.85rem; }
   .mBolum { margin: 16px 0 6px; font-size: 0.85rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
   .mIadeEkle { display: grid; grid-template-columns: 1.2fr 1.4fr 1fr 1fr 1fr auto; gap: 6px; margin-top: 10px; align-items: center; }
   .mIadeEkle input { width: 100%; text-align: left; min-width: 0; font-size: 0.85rem; }
@@ -147,6 +150,21 @@
     th, td, tfoot td { color: #000 !important; background: #fff !important; }
     td.kasa, tfoot td.genel { color: #000 !important; }
   }
+</style>
+<style id="tasarim-imza-stil">
+  .tasarim-imza {
+    display: flex; flex-direction: column; align-items: center; gap: 8px;
+    max-width: 360px; margin: 28px auto 12px; padding-top: 14px;
+    border-top: 1px solid rgba(255,255,255,0.08);
+    font-size: 0.72rem; letter-spacing: 0.14em; text-transform: uppercase;
+    color: #8e8e99; user-select: none;
+  }
+  .tasarim-imza b { color: #ff7a1a; font-weight: 700; letter-spacing: 0.12em; }
+  .tasarim-imza .imza-nokta {
+    width: 5px; height: 5px; border-radius: 50%; background: #ff7a1a;
+    box-shadow: 0 0 8px rgba(255,122,26,0.7);
+  }
+  @media print { .tasarim-imza { display: none !important; } }
 </style>
 </head>
 <body>
@@ -251,7 +269,7 @@
         <thead>
           <tr>
             <th>Personel</th><th>Kasalar</th><th>Nakit (AdBlue düşülmüş)</th><th>Kredi Kartı</th><th>AdBlue (bilgi, toplama dahil değil)</th>
-            <th>Toplam</th><th>TEKEL %0</th><th>GIDA %1</th><th>İÇECEK %10</th><th>MUH.MAL %20</th><th>Gün</th><th>İade</th>
+            <th>Toplam</th><th>TEKEL %0</th><th>GIDA %1</th><th>İÇECEK %10</th><th>MUH.MAL %20</th><th>Gün</th><th>İade</th><th>Fark</th><th>Ek Açık / Fazla</th><th>Net</th>
           </tr>
         </thead>
         <tbody id="raporGovde"></tbody>
@@ -260,9 +278,24 @@
             <td>Genel Toplam</td><td></td>
             <td id="rNakit">-</td><td id="rKart">-</td><td id="rAdblue">-</td>
             <td class="genel" id="rToplam">-</td>
-            <td id="rTekel">-</td><td id="rGida">-</td><td id="rIcecek">-</td><td id="rMuh">-</td><td id="rGun">-</td><td id="rIade">-</td>
+            <td id="rTekel">-</td><td id="rGida">-</td><td id="rIcecek">-</td><td id="rMuh">-</td><td id="rGun">-</td><td id="rIade">-</td><td id="rFark">-</td><td id="rManuel">-</td><td id="rNet">-</td>
           </tr>
         </tfoot>
+      </table>
+    </div>
+    <h3 class="mBolum">Personel Açık / Fazla Ekle</h3>
+    <div class="acik-form">
+      <select id="aPersonel"></select>
+      <input type="date" id="aTarih">
+      <select id="aTur"><option value="Acik">Açık</option><option value="Fazla">Fazla</option></select>
+      <input class="tutar" id="aTutar" placeholder="Tutar">
+      <input type="text" id="aAciklama" placeholder="Açıklama">
+      <button onclick="acikEkle()">Ekle</button>
+    </div>
+    <div class="tablo-kart">
+      <table>
+        <thead><tr><th>Tarih</th><th>Personel</th><th>Tür</th><th>Tutar</th><th>Açıklama</th><th></th></tr></thead>
+        <tbody id="acikGovde"></tbody>
       </table>
     </div>
   </section>
@@ -630,24 +663,33 @@
   // ---- Kasiyer bazlı satış raporu ----
   let raporVeri = null;
 
-  function raporHesapla(satirlar) {
+  function raporHesapla(satirlar, acikKayitlari = []) {
     const gruplar = {};
     satirlar.forEach(s => {
       const d = s.veri || {};
       const ad = (s.personel || d.personel || '').trim() || 'Belirtilmemiş';
       if (!gruplar[ad]) {
         gruplar[ad] = { personel: ad, kasaSet: new Set(), nakit: 0, kart: 0, adblue: 0, toplam: 0,
-                        tekel: 0, gida: 0, icecek: 0, muh: 0, gun: 0, iade: 0 };
+                        tekel: 0, gida: 0, icecek: 0, muh: 0, gun: 0, iade: 0, fark: 0, manuel: 0 };
       }
       const g = gruplar[ad];
       const h = hesaplar(d);
       g.gun++;
       g.iade += (d.iadeler || []).reduce((t, x) => t + pf(x.fiyat), 0);
+      g.fark += h.fark;
       g.kasaSet.add(s.kasa_adi || s.kasa_id);
       g.nakit += h.net; g.kart += h.kart; g.adblue += h.adblue; g.toplam += h.toplam;
       (d.z || []).slice(0, 3).forEach(z => {
         g.tekel += pf(z.tk); g.gida += pf(z.gd); g.icecek += pf(z.ic); g.muh += pf(z.mm);
       });
+    });
+    acikKayitlari.forEach(a => {
+      const ad = (a.personel || '').trim() || 'Belirtilmemiş';
+      if (!gruplar[ad]) {
+        gruplar[ad] = { personel: ad, kasaSet: new Set(), nakit: 0, kart: 0, adblue: 0, toplam: 0,
+                        tekel: 0, gida: 0, icecek: 0, muh: 0, gun: 0, iade: 0, fark: 0, manuel: 0 };
+      }
+      gruplar[ad].manuel += pf(String(a.tutar));
     });
     return Object.values(gruplar)
       .sort((a, b) => a.personel.localeCompare(b.personel, 'tr'))
@@ -657,10 +699,10 @@
   function raporuCiz(rows) {
     const govde = document.getElementById('raporGovde');
     govde.innerHTML = '';
-    const top = { nakit: 0, kart: 0, adblue: 0, toplam: 0, tekel: 0, gida: 0, icecek: 0, muh: 0, gun: 0, iade: 0 };
+    const top = { nakit: 0, kart: 0, adblue: 0, toplam: 0, tekel: 0, gida: 0, icecek: 0, muh: 0, gun: 0, iade: 0, fark: 0, manuel: 0 };
 
     if (rows.length === 0) {
-      govde.innerHTML = '<tr class="bos"><td colspan="12">Bu aralıkta veri yok</td></tr>';
+      govde.innerHTML = '<tr class="bos"><td colspan="16">Bu aralıkta veri yok</td></tr>';
     }
     rows.forEach(r => {
       Object.keys(top).forEach(k => top[k] += r[k]);
@@ -670,7 +712,7 @@
         <td>${para.format(r.nakit)}</td><td>${para.format(r.kart)}</td><td>${para.format(r.adblue)}</td>
         <td>${para.format(r.toplam)}</td>
         <td>${para.format(r.tekel)}</td><td>${para.format(r.gida)}</td>
-        <td>${para.format(r.icecek)}</td><td>${para.format(r.muh)}</td><td>${r.gun}</td><td>${para.format(r.iade)}</td>`;
+        <td>${para.format(r.icecek)}</td><td>${para.format(r.muh)}</td><td>${r.gun}</td><td>${para.format(r.iade)}</td><td class="fark ${farkHucre(r.fark).sinif}">${farkHucre(r.fark).metin}</td><td>${para.format(r.manuel)}</td><td class="fark ${farkHucre(r.fark + r.manuel).sinif}">${farkHucre(r.fark + r.manuel).metin}</td>`;
       govde.appendChild(tr);
     });
 
@@ -684,6 +726,9 @@
     document.getElementById('rMuh').textContent = para.format(top.muh);
     document.getElementById('rGun').textContent = top.gun;
     document.getElementById('rIade').textContent = para.format(top.iade);
+    document.getElementById('rFark').textContent = farkHucre(top.fark).metin;
+    document.getElementById('rManuel').textContent = para.format(top.manuel);
+    document.getElementById('rNet').textContent = farkHucre(top.fark + top.manuel).metin;
   }
 
   async function raporGetir() {
@@ -697,7 +742,17 @@
         headers: { apikey: BULUT_ANAHTAR, Authorization: 'Bearer ' + BULUT_ANAHTAR } });
       if (!r.ok) { uyari('Rapor alınamadı (' + r.status + ')'); return; }
       const satirlar = await r.json();
-      raporVeri = raporHesapla(satirlar);
+      const ra = await fetch(BULUT_URL + '/rest/v1/acik_kayitlari?select=id,personel,tutar,tarih,aciklama' +
+                             '&and=(tarih.gte.' + a + ',tarih.lte.' + b + ')&order=tarih.asc',
+        { cache: 'no-store', headers: { apikey: BULUT_ANAHTAR, Authorization: 'Bearer ' + BULUT_ANAHTAR } });
+      if (!ra.ok) { uyari('Ek açık kayıtları alınamadı (' + ra.status + ')'); return; }
+      const acikKayitlari = await ra.json();
+      const gr = await fetch(BULUT_URL + '/rest/v1/gunluk_acik?select=tarih,kasa_id,personel,fark' +
+                             '&and=(tarih.gte.' + a + ',tarih.lte.' + b + ')&order=tarih.asc',
+        { cache: 'no-store', headers: { apikey: BULUT_ANAHTAR, Authorization: 'Bearer ' + BULUT_ANAHTAR } });
+      const gunlukListe = gr.ok ? await gr.json() : [];
+      acikListesiCiz(acikKayitlari, gunlukListe);
+      raporVeri = raporHesapla(satirlar, acikKayitlari);
       raporuCiz(raporVeri);
     } catch (e) {
       uyari('Bağlantı hatası, rapor alınamadı.');
@@ -708,9 +763,9 @@
     if (!raporVeri) { uyari('Önce raporu getirin.'); return; }
     const sayi = v => Number(v).toFixed(2).replace('.', ',');
     const satirlar = [['Personel', 'Kasalar', 'Nakit (AdBlue düşülmüş)', 'Kredi Kartı', 'AdBlue (bilgi, toplama dahil değil)', 'Toplam',
-                       'TEKEL %0', 'GIDA %1', 'İÇECEK %10', 'MUH.MAL %20', 'Gün', 'İade']];
+                       'TEKEL %0', 'GIDA %1', 'İÇECEK %10', 'MUH.MAL %20', 'Gün', 'İade', 'Fark', 'Ek Açık / Fazla', 'Net']];
     raporVeri.forEach(r => satirlar.push([r.personel, r.kasalar, sayi(r.nakit), sayi(r.kart), sayi(r.adblue),
-      sayi(r.toplam), sayi(r.tekel), sayi(r.gida), sayi(r.icecek), sayi(r.muh), r.gun, sayi(r.iade)]));
+      sayi(r.toplam), sayi(r.tekel), sayi(r.gida), sayi(r.icecek), sayi(r.muh), r.gun, sayi(r.iade), sayi(r.fark), sayi(r.manuel), sayi(r.fark + r.manuel)]));
     const csv = '\ufeff' + satirlar.map(s => s.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(';')).join('\r\n');
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
@@ -921,14 +976,97 @@
     document.getElementById('iadeDetayModal').style.display = 'none';
   }
 
+  // ---- Personel açık / fazla kayıtları ----
+  async function acikPersonelDoldur() {
+    try {
+      const r = await fetch(BULUT_URL + '/rest/v1/personeller?select=id,ad&order=ad.asc',
+        { cache: 'no-store', headers: { apikey: BULUT_ANAHTAR, Authorization: 'Bearer ' + BULUT_ANAHTAR } });
+      if (!r.ok) return;
+      const liste = await r.json();
+      document.getElementById('aPersonel').innerHTML =
+        liste.length ? liste.map(p => `<option value="${p.id}">${kacis(p.ad)}</option>`).join('')
+                     : '<option value="">Önce personel ekleyin</option>';
+    } catch (e) { /* sessiz geç */ }
+    document.getElementById('aTarih').value = bugunStr();
+  }
+
+  function acikListesiCiz(liste, gunluk = []) {
+    const govde = document.getElementById('acikGovde');
+    const satirlar = [];
+    (liste || []).forEach(x => {
+      const t = pf(String(x.tutar));
+      const tur = t < 0 ? '<b style="color:var(--danger)">Açık</b>' : '<b style="color:var(--warn)">Fazla</b>';
+      satirlar.push({ tarih: x.tarih, html: `<tr><td>${kacis(x.tarih)}</td><td>${kacis(x.personel)}</td><td>${tur}</td>` +
+        `<td>${para.format(Math.abs(t))}</td><td>${kacis(x.aciklama || '')}</td>` +
+        `<td><button class="danger kucuk" onclick="acikSil(${x.id})">Sil</button></td></tr>` });
+    });
+    (gunluk || []).forEach(x => {
+      const t = pf(String(x.fark));
+      const tur = t < -0.005 ? '<b style="color:var(--danger)">Açık</b>'
+                : t > 0.005 ? '<b style="color:var(--warn)">Fazla</b>'
+                : '<b style="color:var(--ok)">Tam</b>';
+      const kasaAd = (KASALAR.find(k => k.id === x.kasa_id) || { ad: x.kasa_id }).ad;
+      satirlar.push({ tarih: x.tarih, html: `<tr><td>${kacis(x.tarih)}</td><td>${kacis(x.personel || '-')}</td><td>${tur}</td>` +
+        `<td>${para.format(Math.abs(t))}</td><td>Gün sonu kasa farkı (${kacis(kasaAd)})</td><td></td></tr>` });
+    });
+    if (satirlar.length === 0) {
+      govde.innerHTML = '<tr><td colspan="6" class="bos">Bu aralıkta açık / fazla kaydı yok.</td></tr>';
+      return;
+    }
+    satirlar.sort((a, b) => (a.tarih < b.tarih ? -1 : a.tarih > b.tarih ? 1 : 0));
+    govde.innerHTML = satirlar.map(x => x.html).join('');
+  }
+
+  async function acikEkle() {
+    const personelId = document.getElementById('aPersonel').value;
+    const secili = document.getElementById('aPersonel').selectedOptions[0];
+    const personel = secili ? secili.text : '';
+    const tarih = document.getElementById('aTarih').value;
+    const tur = document.getElementById('aTur').value;
+    const tutar = Math.abs(pf(document.getElementById('aTutar').value));
+    const aciklama = document.getElementById('aAciklama').value.trim();
+    if (!personelId) { uyari('Personel seçin.'); return; }
+    if (!tarih) { uyari('Tarih seçin.'); return; }
+    if (!(tutar > 0)) { uyari('Tutar girin.'); return; }
+    try {
+      const r = await fetch(BULUT_URL + '/rest/v1/acik_kayitlari', {
+        method: 'POST',
+        headers: { apikey: BULUT_ANAHTAR, Authorization: 'Bearer ' + BULUT_ANAHTAR,
+                   'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({ personel_id: Number(personelId), personel: personel, tarih: tarih,
+                               tutar: tur === 'Acik' ? -tutar : tutar, aciklama: aciklama })
+      });
+      if (!r.ok) { uyari('Kaydedilemedi (' + r.status + ')'); return; }
+      document.getElementById('aTutar').value = '';
+      document.getElementById('aAciklama').value = '';
+      raporGetir();
+    } catch (e) {
+      uyari('Bağlantı hatası, kaydedilemedi.');
+    }
+  }
+
+  async function acikSil(id) {
+    if (!(await onay('Bu açık / fazla kaydı silinsin mi?'))) return;
+    try {
+      const r = await fetch(BULUT_URL + '/rest/v1/acik_kayitlari?id=eq.' + id,
+        { method: 'DELETE', headers: bulutBasliklar() });
+      if (!r.ok) { uyari('Silinemedi (' + r.status + ')'); return; }
+      raporGetir();
+    } catch (e) {
+      uyari('Bağlantı hatası, silinemedi.');
+    }
+  }
+
   tarihInput.addEventListener('change', yenile);
   tarihInput.value = sonBugun;
   pKasaDoldur();
+  acikPersonelDoldur();
   document.getElementById('raporBit').value = sonBugun;
   document.getElementById('raporBas').value = sonBugun.slice(0, 8) + '01';
   yenile();
   // Kasalardan gelen veriler canlı görünsün diye her 20 saniyede bir yenile
   setInterval(yenile, 20000);
 </script>
+<footer class="tasarim-imza"><span class="imza-nokta"></span><span>Design by <b>Orhan Biltekin</b></span></footer>
 </body>
 </html>
