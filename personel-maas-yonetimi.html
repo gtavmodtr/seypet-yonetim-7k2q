@@ -21,7 +21,7 @@
     color:var(--text); background:linear-gradient(160deg,var(--bg1),var(--bg2) 55%,var(--bg3)) fixed;
     padding:16px; line-height:1.35;
   }
-  .wrap{max-width:1180px;margin:0 auto}
+  .wrap{max-width:1320px;margin:0 auto}
   header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;margin-bottom:14px}
   .marka{display:flex;align-items:center;gap:14px}
   .marka svg{height:64px;width:auto;display:block}
@@ -30,7 +30,7 @@
   .durum-bulut{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line)}
   .durum-bulut.ok{color:var(--yesil);border-color:rgba(74,222,128,.5)}
   .durum-bulut.yok{color:var(--sari);border-color:rgba(250,204,21,.6)}
-  .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px}
+  .grid{display:grid;grid-template-columns:minmax(0,1.3fr) minmax(0,1fr);gap:14px}
   @media (max-width:860px){ .grid{grid-template-columns:1fr} }
   .kart{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
   .kart h2{margin:0 0 12px;font-size:15px;color:var(--turk);text-transform:uppercase;letter-spacing:1px}
@@ -171,7 +171,7 @@
           <input type="text" id="banka" class="tutar" inputmode="decimal">
         </div>
         <div class="alan">
-          <label for="elden">Elden alacağı (₺) · otomatik (maaş − bankaya yatan)</label>
+          <label for="elden">Elden alacağı (₺) · otomatik</label>
           <input type="text" id="elden" class="tutar" readonly>
         </div>
       </div>
@@ -179,10 +179,10 @@
         <div class="alan">
           <label for="avans">Avans (₺)</label>
           <input type="text" id="avans" class="tutar" inputmode="decimal">
-          <span class="ipucu">Girildiğinde bankaya yatan toplamdan düşülür</span>
+          <span class="ipucu">Bankaya yatandan düşülür</span>
         </div>
         <div class="alan">
-          <label for="bankaNet">Bankaya yatan net (avans düşülmüş · bilgi amaçlı)</label>
+          <label for="bankaNet">Bankaya yatan net (₺)</label>
           <input type="text" id="bankaNet" class="tutar" readonly>
         </div>
       </div>
@@ -193,7 +193,7 @@
           <span class="ipucu">Saat ücreti kadar maaştan düşülür</span>
         </div>
         <div class="alan">
-          <label>Devamsızlık tutarı (otomatik)</label>
+          <label>Devamsızlık tutarı (₺)</label>
           <input type="text" id="devamsizTutar" class="tutar" readonly>
         </div>
       </div>
