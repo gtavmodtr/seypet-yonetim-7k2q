@@ -86,6 +86,9 @@
   .modal-tablo { width: 100%; border-collapse: collapse; margin-top: 10px; min-width: 0; }
   .modal-tablo th, .modal-tablo td { padding: 6px; border-bottom: 1px solid var(--border); text-align: right; }
   .modal-tablo td:first-child, .modal-tablo th:first-child { text-align: left; color: var(--muted); }
+  .iade-hucre { cursor: pointer; text-decoration: underline dotted; }
+  .iade-hucre:hover { color: var(--accent); }
+  .iade-detay-bos { color: var(--muted); font-size: 0.9rem; }
   .mBolum { margin: 16px 0 6px; font-size: 0.85rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; }
   .mIadeEkle { display: grid; grid-template-columns: 1.2fr 1.4fr 1fr 1fr 1fr auto; gap: 6px; margin-top: 10px; align-items: center; }
   .mIadeEkle input { width: 100%; text-align: left; min-width: 0; font-size: 0.85rem; }
@@ -265,6 +268,14 @@
   </div>
 </div>
 
+<div class="modal-zemin" id="iadeDetayModal" onclick="if(event.target===this) iadeDetayKapat()">
+  <div class="modal modal-genis">
+    <h2 id="iadeDetayBaslik">İade Detayı</h2>
+    <div id="iadeDetayIcerik"></div>
+    <div class="modal-alt"><button class="secondary" onclick="iadeDetayKapat()">Kapat</button></div>
+  </div>
+</div>
+
 <div class="modal-zemin" id="modal" onclick="if(event.target===this) modalKapat()">
   <div class="modal" id="modalIcerik"></div>
 </div>
@@ -439,7 +450,7 @@
         <td>${para.format(h.adblue)}</td>
         <td>${para.format(h.toplam)}</td>
         <td>${para.format(h.cikan)}</td>
-        <td>${para.format(iadeTop)}</td>
+        <td class="iade-hucre" onclick="iadeDetayAc('${k.id}')" title="İade detayı için tıklayın">${para.format(iadeTop)}</td>
         <td class="fark ${f.sinif}">${f.metin}</td>
         <td>${kayit.kilitli ? `<b style="color:var(--danger)">Kilitli</b> <button onclick="kilidiAc('${k.id}')">Kilidi Aç</button>` : 'Açık'}</td>
         <td>${saatYaz(kayit.guncelleme)}</td>
@@ -860,6 +871,30 @@
     mIadeListe = mIadeOku();
     mIadeListe.splice(i, 1);
     mIadeCiz();
+  }
+
+  // ---- İade detay penceresi (salt okunur) ----
+  function iadeDetayAc(kasaId) {
+    const kayit = sonVeri[kasaId];
+    const ad = KASALAR.find(k => k.id === kasaId).ad;
+    const liste = (kayit && kayit.data && kayit.data.iadeler) || [];
+    document.getElementById('iadeDetayBaslik').textContent = ad + ' - İade Detayı';
+    const icerik = document.getElementById('iadeDetayIcerik');
+    if (liste.length === 0) {
+      icerik.innerHTML = '<p class="iade-detay-bos">Bu gün için iade kaydı yok.</p>';
+    } else {
+      const toplam = liste.reduce((t, x) => t + pf(x.fiyat), 0);
+      icerik.innerHTML =
+        '<table class="modal-tablo"><thead><tr><th>Barkod</th><th>Ürün</th><th>Fiyat</th><th>Tarih</th><th>Saat</th></tr></thead><tbody>' +
+        liste.map(x => `<tr><td>${kacis(x.barkod || '')}</td><td>${kacis(x.urun || '')}</td>` +
+          `<td>${para.format(pf(x.fiyat))}</td><td>${kacis(x.tarih || '')}</td><td>${kacis(x.saat || '')}</td></tr>`).join('') +
+        `</tbody><tfoot><tr><td colspan="2">Toplam (${liste.length} ürün)</td><td>${para.format(toplam)}</td><td></td><td></td></tr></tfoot></table>`;
+    }
+    document.getElementById('iadeDetayModal').style.display = 'flex';
+  }
+
+  function iadeDetayKapat() {
+    document.getElementById('iadeDetayModal').style.display = 'none';
   }
 
   tarihInput.addEventListener('change', yenile);
