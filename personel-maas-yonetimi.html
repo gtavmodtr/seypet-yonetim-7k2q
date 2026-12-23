@@ -146,6 +146,11 @@
         <input type="text" id="sube" readonly>
         <span class="ipucu">Şube bilgisi amaçlıdır; personel kaydında belirlenir, burada değiştirilemez.</span>
       </div>
+      <div class="alan">
+        <label for="iban">IBAN</label>
+        <input type="text" id="iban" placeholder="TR00 0000 0000 0000 0000 0000 00" autocomplete="off">
+        <span class="ipucu">TR ile başlayan 26 haneli IBAN; Kayıt Et ile personel kaydına yazılır.</span>
+      </div>
       <div class="iki">
         <div class="alan">
           <label for="iseGiris">İşe giriş tarihi</label>
@@ -162,6 +167,27 @@
       </div>
       <div class="iki">
         <div class="alan">
+          <label for="banka">Bankaya yatan (₺)</label>
+          <input type="text" id="banka" class="tutar" inputmode="decimal">
+        </div>
+        <div class="alan">
+          <label for="elden">Elden alacağı (₺) · otomatik (maaş − bankaya yatan)</label>
+          <input type="text" id="elden" class="tutar" readonly>
+        </div>
+      </div>
+      <div class="iki">
+        <div class="alan">
+          <label for="avans">Avans (₺)</label>
+          <input type="text" id="avans" class="tutar" inputmode="decimal">
+          <span class="ipucu">Girildiğinde bankaya yatan toplamdan düşülür</span>
+        </div>
+        <div class="alan">
+          <label for="bankaNet">Bankaya yatan net (avans düşülmüş · bilgi amaçlı)</label>
+          <input type="text" id="bankaNet" class="tutar" readonly>
+        </div>
+      </div>
+      <div class="iki">
+        <div class="alan">
           <label for="devamsiz">İşe gelmediği saat</label>
           <input type="text" id="devamsiz" class="tutar" inputmode="decimal">
           <span class="ipucu">Saat ücreti kadar maaştan düşülür</span>
@@ -169,16 +195,6 @@
         <div class="alan">
           <label>Devamsızlık tutarı (otomatik)</label>
           <input type="text" id="devamsizTutar" class="tutar" readonly>
-        </div>
-      </div>
-      <div class="iki">
-        <div class="alan">
-          <label for="banka">Bankaya yatan (₺)</label>
-          <input type="text" id="banka" class="tutar" inputmode="decimal">
-        </div>
-        <div class="alan">
-          <label for="elden">Elden alacağı (₺) · toplam tutar</label>
-          <input type="text" id="elden" class="tutar" inputmode="decimal">
         </div>
       </div>
       <div class="alan">
@@ -205,7 +221,8 @@
       <div class="satir"><span>− Kasa açıkları toplamı</span><b class="d-neg" id="oAcik"></b></div>
       <div class="net">
         <div class="satir"><span>Net maaş</span><b id="oNet"></b></div>
-        <div class="satir"><span>Bankaya yatan</span><b class="d-mavi" id="oBanka"></b></div>
+        <div class="satir"><span>Bankaya yatan (net, avans düşülmüş)</span><b class="d-mavi" id="oBanka"></b></div>
+        <div class="satir"><span>↳ Avans (bankaya yatandan düşülen)</span><b class="d-turuncu" id="oAvans"></b></div>
         <div class="satir"><span>Elden kalan ödeme</span><b id="oEldenNet"></b></div>
         <div class="satir"><span>Kalan</span><b id="oKalan"></b></div>
       </div>
@@ -302,10 +319,10 @@
   let bulutVar = false;
 
   async function personelleriYukle() {
-    const satirlar = await bulutGet('personeller?select=id,ad,kasa_id&aktif=eq.true&order=ad.asc');
+    const satirlar = await bulutGet('personeller?select=id,ad,kasa_id,iban&aktif=eq.true&order=ad.asc');
     PERSONEL = satirlar.map(r => ({
-      id: r.id, ad: r.ad, kasa_id: r.kasa_id, sube: KASA_AD[r.kasa_id] || r.kasa_id,
-      iseGiris: '', maas: 0, banka: 0, elden: 0, devamsiz: 0, acik: []
+      id: r.id, ad: r.ad, kasa_id: r.kasa_id, sube: KASA_AD[r.kasa_id] || r.kasa_id, iban: r.iban || '',
+      iseGiris: '', maas: 0, banka: 0, elden: 0, avans: 0, devamsiz: 0, acik: []
     }));
   }
 
@@ -322,7 +339,7 @@
     const aralik = `and=(tarih.gte.${bas},tarih.lte.${son})`;
     try {
       const [maasSatirlari, kayitlar, manuel] = await Promise.all([
-        bulutGet(`personel_maas?select=personel_id,ise_giris,maas,devamsiz,banka,elden&donem=eq.${donem}`),
+        bulutGet(`personel_maas?select=personel_id,ise_giris,maas,devamsiz,banka,elden,avans&donem=eq.${donem}`),
         bulutGet(`kayitlar?select=tarih,kasa_id,personel,veri&${aralik}`),
         bulutGet(`acik_kayitlari?select=id,personel_id,personel,tutar,tarih,aciklama&${aralik}`)
       ]);
@@ -335,6 +352,7 @@
         p.devamsiz = k ? Number(k.devamsiz) : 0;
         p.banka = k ? Number(k.banka) : 0;
         p.elden = k ? Number(k.elden) : 0;
+        p.avans = k ? Number(k.avans || 0) : 0;
         p.acik = [];
 
         // Kasa gün sonu açıkları (aynı kasadaki aynı isimli personel)
@@ -384,6 +402,7 @@
     if (!secili) return;
     $('personel').value = secili.id;
     $('sube').value = secili.sube;
+    $('iban').value = secili.iban || '';
     $('kayitDurum').textContent = '';
     $('kayitDurum').style.color = '';
     $('secilenAd').textContent = secili.ad;
@@ -392,6 +411,7 @@
     $('maas').value = sayi(secili.maas);
     $('devamsiz').value = sayi(secili.devamsiz);
     $('banka').value = sayi(secili.banka);
+    $('avans').value = sayi(secili.avans);
     $('elden').value = sayi(secili.elden);
     acikListeYaz();
     guncelle();
@@ -414,7 +434,11 @@
     secili.maas = pf($('maas').value);
     secili.devamsiz = pf($('devamsiz').value);
     secili.banka = pf($('banka').value);
-    secili.elden = pf($('elden').value);
+    secili.avans = pf($('avans').value);
+    secili.iban = $('iban').value.trim();
+    $('bankaNet').value = sayi(secili.banka - secili.avans);
+    secili.elden = secili.maas - secili.banka; // otomatik: maaş − bankaya yatan
+    $('elden').value = sayi(secili.elden);
     $('kidem').value = kidemMetni(secili.iseGiris, $('donem').value);
 
     const h = hesapla(secili);
@@ -425,7 +449,8 @@
     $('oDev').textContent = para(h.devamsizTutar);
     $('oAcik').textContent = para(h.acikToplam);
     $('oNet').textContent = para(h.net);
-    $('oBanka').textContent = para(secili.banka);
+    $('oBanka').textContent = para(secili.banka - secili.avans);
+    $('oAvans').textContent = para(secili.avans);
     $('oEldenNet').textContent = para(h.eldenNet);
     $('eldenNet').value = sayi(h.eldenNet);
 
@@ -470,7 +495,7 @@
     }
     const satir = {
       donem: $('donem').value, personel_id: secili.id, ise_giris: secili.iseGiris || null,
-      maas: secili.maas, devamsiz: secili.devamsiz, banka: secili.banka, elden: secili.elden,
+      maas: secili.maas, devamsiz: secili.devamsiz, banka: secili.banka, elden: secili.elden, avans: secili.avans,
       guncelleme: new Date().toISOString()
     };
     $('kayitBtn').disabled = true;
@@ -481,6 +506,13 @@
         body: JSON.stringify(satir)
       });
       if (!r.ok) throw new Error('HTTP ' + r.status);
+      // IBAN personel kaydına yazılır (dönemden bağımsız)
+      const ri = await fetch(BULUT_URL + '/rest/v1/personeller?id=eq.' + secili.id, {
+        method: 'PATCH',
+        headers: { ...HEADERS, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({ iban: secili.iban || null })
+      });
+      if (!ri.ok) throw new Error('IBAN HTTP ' + ri.status);
       durum.textContent = 'Buluta kaydedildi · ' + new Date().toLocaleString('tr-TR');
       durum.style.color = 'var(--yesil)';
     } catch (e) {
@@ -506,7 +538,7 @@
   $('donem').addEventListener('change', async () => { await donemVerisiYukle(); formuYaz(); });
   $('calismaSaat').addEventListener('input', guncelle);
   $('iseGiris').addEventListener('input', guncelle);
-  ['maas', 'devamsiz', 'banka', 'elden'].forEach(id => {
+  ['maas', 'devamsiz', 'banka', 'avans'].forEach(id => {
     const el = $(id);
     el.addEventListener('input', guncelle);
     el.addEventListener('blur', () => { el.value = sayi(pf(el.value)); guncelle(); });
@@ -523,7 +555,7 @@
       $('bulutDurum').textContent = 'Bulut bağlı · ' + PERSONEL.length + ' personel';
       $('bulutDurum').className = 'durum-bulut ok';
     } catch (e) {
-      PERSONEL = ORNEK.map(p => ({ ...p, sube: KASA_AD[p.kasa_id] }));
+      PERSONEL = ORNEK.map(p => ({ ...p, sube: KASA_AD[p.kasa_id], avans: p.avans || 0 }));
       bulutVar = false;
       $('bulutDurum').textContent = 'Bulut bağlantısı yok · örnek veri';
       $('bulutDurum').className = 'durum-bulut yok';
