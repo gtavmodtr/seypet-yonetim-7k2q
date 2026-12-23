@@ -138,11 +138,15 @@
     <section class="kart">
       <h2>Personel bilgileri</h2>
       <div class="alan">
-        <label for="personel">Personel (yönetici panelindeki liste)</label>
+        <label for="subeFiltre">Şube seçin</label>
+        <select id="subeFiltre"></select>
+      </div>
+      <div class="alan">
+        <label for="personel">Personel (seçilen şubenin çalışanları)</label>
         <select id="personel"></select>
       </div>
       <div class="alan">
-        <label for="sube">Çalıştığı şube (kasa)</label>
+        <label for="sube">Çalıştığı şube (kasa) · yönetici panelinden değiştirilir</label>
         <input type="text" id="sube" readonly>
         <span class="ipucu">Şube bilgisi amaçlıdır; personel kaydında belirlenir, burada değiştirilemez.</span>
       </div>
@@ -394,8 +398,18 @@
   }
 
   // ---- Form ----
+  // Seçilen şubenin personellerini listeler (şube bu ekrandan değiştirilmez)
   function doldurSecim() {
-    $('personel').innerHTML = PERSONEL.map(p => `<option value="${p.id}">${p.ad}</option>`).join('');
+    const filtre = $('subeFiltre').value;
+    const liste = PERSONEL.filter(p => !filtre || p.kasa_id === filtre);
+    if (!liste.length) {
+      $('personel').innerHTML = '<option value="">Bu şubede personel yok</option>';
+      secili = null;
+      return;
+    }
+    $('personel').innerHTML = liste.map(p => `<option value="${p.id}">${p.ad}</option>`).join('');
+    if (!secili || !liste.includes(secili)) secili = liste[0];
+    $('personel').value = secili.id;
   }
 
   function formuYaz() {
@@ -525,6 +539,7 @@
 
   // ---- Olaylar ----
   $('kayitBtn').addEventListener('click', kayitEt);
+  $('subeFiltre').addEventListener('change', () => { doldurSecim(); formuYaz(); });
   $('personel').addEventListener('change', e => {
     secili = PERSONEL.find(p => String(p.id) === String(e.target.value)) || secili;
     formuYaz();
@@ -564,6 +579,8 @@
       $('personel').innerHTML = '<option>Aktif personel yok</option>';
       return;
     }
+    $('subeFiltre').innerHTML = '<option value="">Tüm şubeler</option>' +
+      KASALAR.map(k => `<option value="${k.id}">${k.ad}</option>`).join('');
     secili = PERSONEL[0];
     doldurSecim();
     await donemVerisiYukle();
