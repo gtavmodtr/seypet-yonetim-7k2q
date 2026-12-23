@@ -1,0 +1,531 @@
+<!doctype html>
+<html lang="tr">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Personel maaş yönetimi</title>
+<style>
+  :root{
+    --bg1:#061a33; --bg2:#0a3d5c; --bg3:#0b6b78;
+    --panel:rgba(8,28,52,.72); --line:rgba(94,234,212,.18);
+    --text:#e8f7fb; --muted:#9fc7d6;
+    --turk:#5eead4; --turuncu:#ff8a1f; --yesil:#4ade80; --mavi:#60a5fa;
+    --kirmizi:#f87171; --mor:#c084fc; --sari:#facc15;
+  }
+  @media (prefers-color-scheme: light){
+    :root:not([data-theme="dark"]){ --panel:rgba(255,255,255,.92); --line:rgba(8,80,110,.15); --text:#0b2a3c; --muted:#3c6478; }
+  }
+  :root[data-theme="dark"]{ --panel:rgba(8,28,52,.72); --line:rgba(94,234,212,.18); --text:#e8f7fb; --muted:#9fc7d6; }
+  *{box-sizing:border-box}
+  html,body{margin:0;min-height:100%}
+  body{
+    font-family:system-ui,-apple-system,"Segoe UI",Roboto,sans-serif;
+    color:var(--text); background:linear-gradient(160deg,var(--bg1),var(--bg2) 55%,var(--bg3)) fixed;
+    padding:16px; line-height:1.35;
+  }
+  .wrap{max-width:1180px;margin:0 auto}
+  header{display:flex;flex-wrap:wrap;align-items:center;gap:12px;justify-content:space-between;margin-bottom:14px}
+  .marka{display:flex;align-items:center;gap:14px}
+  .marka svg{height:64px;width:auto;display:block}
+  .baslik{font-size:22px;font-weight:800;letter-spacing:.3px}
+  .baslik small{display:block;font-size:12px;font-weight:600;color:var(--turuncu);letter-spacing:1.5px;text-transform:uppercase}
+  .durum-bulut{font-size:12px;padding:4px 10px;border-radius:999px;border:1px solid var(--line)}
+  .durum-bulut.ok{color:var(--yesil);border-color:rgba(74,222,128,.5)}
+  .durum-bulut.yok{color:var(--sari);border-color:rgba(250,204,21,.6)}
+  .grid{display:grid;grid-template-columns:minmax(0,1fr) minmax(0,1.1fr);gap:14px}
+  @media (max-width:860px){ .grid{grid-template-columns:1fr} }
+  .kart{background:var(--panel);border:1px solid var(--line);border-radius:14px;padding:16px;box-shadow:0 10px 30px rgba(0,0,0,.25)}
+  .kart h2{margin:0 0 12px;font-size:15px;color:var(--turk);text-transform:uppercase;letter-spacing:1px}
+  .alan{display:flex;flex-direction:column;gap:5px;margin-bottom:10px}
+  .alan label{font-size:12.5px;color:var(--muted);font-weight:600}
+  .alan .ipucu{font-size:11px;color:var(--muted);opacity:.85}
+  input,select{
+    width:100%;padding:9px 11px;border-radius:9px;border:1px solid var(--line);
+    background:rgba(0,0,0,.25);color:var(--text);font:inherit;font-size:15px;
+  }
+  input:focus,select:focus{outline:2px solid var(--turk);outline-offset:1px}
+  input[readonly]{opacity:.85;cursor:default}
+  .iki{display:grid;grid-template-columns:1fr 1fr;gap:10px}
+  @media (max-width:520px){ .iki{grid-template-columns:1fr} }
+  .tutar{text-align:right;font-variant-numeric:tabular-nums}
+  .satir{display:flex;justify-content:space-between;gap:10px;padding:8px 0;border-bottom:1px solid var(--line);font-size:14px}
+  .satir:last-child{border-bottom:0}
+  .satir b{font-variant-numeric:tabular-nums}
+  .d-neg{color:var(--kirmizi)} .d-pos{color:var(--yesil)} .d-mavi{color:var(--mavi)} .d-turuncu{color:var(--turuncu)}
+  .net{margin-top:10px;padding:12px;border-radius:12px;background:rgba(74,222,128,.10);border:1px solid rgba(74,222,128,.35)}
+  .net .satir{border:0;font-size:16px}
+  .net .satir b{font-size:19px;color:var(--yesil)}
+  .durum{margin-top:8px;font-size:13px;font-weight:700;text-align:center;padding:7px;border-radius:9px}
+  .durum.tam{background:rgba(74,222,128,.15);color:var(--yesil)}
+  .durum.eksik{background:rgba(248,113,113,.15);color:var(--kirmizi)}
+  .durum.fazla{background:rgba(250,204,21,.15);color:var(--sari)}
+  table{width:100%;border-collapse:collapse;font-size:13px}
+  th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
+  th{color:var(--turuncu);font-size:11.5px;text-transform:uppercase;letter-spacing:.6px}
+  th:first-child,td:first-child{text-align:left}
+  tr.sec{cursor:pointer} tr.sec:hover{background:rgba(94,234,212,.08)}
+  tr.sec.aktif{background:rgba(94,234,212,.14)}
+  tfoot td{font-weight:800;color:var(--turk);border-bottom:0}
+  .acik-liste{font-size:13px;margin-top:6px}
+  .acik-liste div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)}
+  .acik-bos{color:var(--muted);font-size:13px;padding:6px 0}
+  .kayit-alan{margin-top:14px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
+  .btn{background:linear-gradient(135deg,var(--turuncu),#ffb347);color:#1a1205;border:0;border-radius:10px;padding:11px 26px;font:inherit;font-weight:800;font-size:15px;cursor:pointer;box-shadow:0 6px 16px rgba(255,138,31,.35)}
+  .btn:hover{filter:brightness(1.08)}
+  .btn:disabled{opacity:.5;cursor:not-allowed}
+  .kayit-alan p{margin:0;font-size:12.5px;color:var(--muted);min-height:16px}
+  .not{font-size:12px;color:var(--muted);margin-top:14px;line-height:1.5}
+  footer{margin-top:18px;text-align:center;font-size:12px;color:var(--muted)}
+  footer b{color:var(--turuncu)}
+  .kucuk-ipucu{font-size:12px;color:var(--muted);margin:-2px 0 10px}
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="marka">
+      <svg xmlns="http://www.w3.org/2000/svg" width="420" height="140" viewBox="0 0 420 140" role="img" aria-label="Seypet Market logosu">
+        <defs>
+          <linearGradient id="kalkanGrad" x1="0" y1="0" x2="0" y2="1">
+            <stop offset="0" stop-color="#ffa040"/>
+            <stop offset="1" stop-color="#ff5a00"/>
+          </linearGradient>
+        </defs>
+        <g transform="translate(10,10)">
+          <path d="M55 0 L110 18 L110 62 Q110 102 55 120 Q0 102 0 62 L0 18 Z" fill="#0b0b0d" stroke="url(#kalkanGrad)" stroke-width="4" stroke-linejoin="round"/>
+          <path d="M55 10 L100 24 L100 62 Q100 94 55 108 Q10 94 10 62 L10 24 Z" fill="none" stroke="#ffffff" stroke-opacity="0.12" stroke-width="1.5"/>
+          <rect x="38" y="26" width="34" height="8" rx="2" fill="url(#kalkanGrad)"/>
+          <rect x="42" y="36" width="26" height="40" rx="4" fill="url(#kalkanGrad)"/>
+          <rect x="47" y="43" width="16" height="10" rx="1.5" fill="#0b0b0d"/>
+          <path d="M68 48 Q78 48 78 60 L78 70" stroke="url(#kalkanGrad)" stroke-width="4" fill="none" stroke-linecap="round"/>
+          <rect x="74" y="68" width="9" height="6" rx="2" fill="url(#kalkanGrad)"/>
+          <rect x="32" y="78" width="46" height="5" rx="2" fill="url(#kalkanGrad)"/>
+        </g>
+        <text x="140" y="68" font-family="Arial Black, Arial, sans-serif" font-size="46" font-weight="900" fill="#ffffff" letter-spacing="2">SEYPET</text>
+        <text x="142" y="100" font-family="Arial, sans-serif" font-size="22" font-weight="800" fill="#ff7a1a" letter-spacing="8">MARKET</text>
+        <line x1="142" y1="112" x2="400" y2="112" stroke="#ffffff" stroke-opacity="0.2" stroke-width="1.5"/>
+        <text x="142" y="128" font-family="Arial, sans-serif" font-size="11" font-weight="700" fill="#8e8e99" letter-spacing="3">GÜVEN VE KALİTE</text>
+      </svg>
+    </div>
+    <div class="baslik"><small>Seypet Market · Yönetici</small>Personel Maaş Yönetimi</div>
+    <div class="durum-bulut" id="bulutDurum">Bağlanılıyor…</div>
+  </header>
+
+  <div class="kart" style="margin-bottom:14px">
+    <div class="iki">
+      <div class="alan">
+        <label for="donem">Dönem (ay)</label>
+        <input type="month" id="donem" value="2026-12">
+      </div>
+      <div class="alan">
+        <label for="calismaSaat">Aylık çalışma saati</label>
+        <input type="number" id="calismaSaat" value="240" min="1">
+        <span class="ipucu">Saat ücreti = maaş ÷ aylık çalışma saati (30 gün × 8 saat = 240)</span>
+      </div>
+    </div>
+  </div>
+
+  <div class="grid">
+    <!-- SOL: seçili personel formu -->
+    <section class="kart">
+      <h2>Personel bilgileri</h2>
+      <div class="alan">
+        <label for="personel">Personel (yönetici panelindeki liste)</label>
+        <select id="personel"></select>
+      </div>
+      <div class="alan">
+        <label for="sube">Çalıştığı şube (kasa)</label>
+        <input type="text" id="sube" readonly>
+        <span class="ipucu">Şube bilgisi amaçlıdır; personel kaydında belirlenir, burada değiştirilemez.</span>
+      </div>
+      <div class="iki">
+        <div class="alan">
+          <label for="iseGiris">İşe giriş tarihi</label>
+          <input type="date" id="iseGiris">
+        </div>
+        <div class="alan">
+          <label>Kıdem</label>
+          <input type="text" id="kidem" readonly>
+        </div>
+      </div>
+      <div class="alan">
+        <label for="maas">1 aylık maaş tutarı (₺)</label>
+        <input type="text" id="maas" class="tutar" inputmode="decimal">
+      </div>
+      <div class="iki">
+        <div class="alan">
+          <label for="devamsiz">İşe gelmediği saat</label>
+          <input type="text" id="devamsiz" class="tutar" inputmode="decimal">
+          <span class="ipucu">Saat ücreti kadar maaştan düşülür</span>
+        </div>
+        <div class="alan">
+          <label>Devamsızlık tutarı (otomatik)</label>
+          <input type="text" id="devamsizTutar" class="tutar" readonly>
+        </div>
+      </div>
+      <div class="iki">
+        <div class="alan">
+          <label for="banka">Bankaya yatan (₺)</label>
+          <input type="text" id="banka" class="tutar" inputmode="decimal">
+        </div>
+        <div class="alan">
+          <label for="elden">Elden alacağı (₺) · toplam tutar</label>
+          <input type="text" id="elden" class="tutar" inputmode="decimal">
+        </div>
+      </div>
+      <div class="alan">
+        <label>Elden kalan ödeme (açık ve devamsızlık düşülmüş · bilgi amaçlı)</label>
+        <input type="text" id="eldenNet" class="tutar" readonly>
+      </div>
+
+      <div class="alan">
+        <label>Kasa açıkları (dönem içi, otomatik)</label>
+        <div class="acik-liste" id="acikListe"></div>
+      </div>
+      <div class="kayit-alan">
+        <button type="button" class="btn" id="kayitBtn">Kayıt Et</button>
+        <p id="kayitDurum"></p>
+      </div>
+    </section>
+
+    <!-- SAĞ: hesap özeti -->
+    <section class="kart">
+      <h2>Hesap özeti · <span id="secilenAd"></span></h2>
+      <div class="satir"><span>Aylık maaş</span><b class="d-mavi" id="oMaas"></b></div>
+      <div class="satir"><span>Saat ücreti</span><b id="oSaat"></b></div>
+      <div class="satir"><span>− Devamsızlık (<span id="oDevSaat">0</span> saat)</span><b class="d-neg" id="oDev"></b></div>
+      <div class="satir"><span>− Kasa açıkları toplamı</span><b class="d-neg" id="oAcik"></b></div>
+      <div class="net">
+        <div class="satir"><span>Net maaş</span><b id="oNet"></b></div>
+        <div class="satir"><span>Bankaya yatan</span><b class="d-mavi" id="oBanka"></b></div>
+        <div class="satir"><span>Elden kalan ödeme</span><b id="oEldenNet"></b></div>
+        <div class="satir"><span>Kalan</span><b id="oKalan"></b></div>
+      </div>
+      <div class="durum" id="oDurum"></div>
+
+      <h2 style="margin-top:18px">Tüm personel · dönem toplamı</h2>
+      <div style="overflow-x:auto">
+        <table>
+          <thead>
+            <tr><th>Personel</th><th>Şube</th><th>Maaş</th><th>Devams.</th><th>Açık</th><th>Net</th><th>Bankaya</th><th>Elden kalan</th><th>Kalan</th></tr>
+          </thead>
+          <tbody id="ozetGovde"></tbody>
+          <tfoot><tr id="ozetToplam"></tr></tfoot>
+        </table>
+      </div>
+      <p class="kucuk-ipucu" style="margin-top:8px">Satıra tıklayınca soldaki form o personele geçer.</p>
+    </section>
+  </div>
+
+  <p class="not">
+    Personel listesi ve şubeler yönetici panelindeki kayıtlardan gelir. Kasa açıkları, kasa gün sonu farklarından (negatif fark) ve
+    manuel açık kayıtlarından dönem tarihine göre otomatik çekilir. Fazla (pozitif) kayıtlar maaştan düşülmez.
+    Kayıt Et, maaş bilgilerini bulutta (personel_maas tablosu) saklar.
+  </p>
+  <footer>Design by <b>Orhan Biltekin</b></footer>
+</div>
+
+<script>
+  // ---- Bulut bağlantısı (yalnızca publishable anahtar) ----
+  const BULUT_URL = 'https://arbnagaipintedrujdsm.supabase.co';
+  const BULUT_ANAHTAR = 'sb_publishable_3ZZpg2a1OTR7NmeZiCowxQ_Vpbq22jm';
+  const HEADERS = { apikey: BULUT_ANAHTAR, Authorization: 'Bearer ' + BULUT_ANAHTAR };
+
+  const KASALAR = [
+    { id: 'elbasi', ad: 'Elbaşı' }, { id: 'gomec', ad: 'Gömeç' },
+    { id: 'bogazkopru', ad: 'Boğazköprü' }, { id: 'ormankoy', ad: 'Ormanköy' },
+    { id: 'beydegirmeni', ad: 'Beydeğirmeni' }, { id: 'himmetdede', ad: 'Himmetdede' },
+    { id: 'orensehir', ad: 'Örenşehir' }, { id: 'uckuyu', ad: 'Üçkuyu' }
+  ];
+  const KASA_AD = Object.fromEntries(KASALAR.map(k => [k.id, k.ad]));
+
+  // Bulut erişilemezse gösterilen örnek veri
+  const ORNEK = [
+    { id: 1, ad: 'Ahmet Yılmaz', kasa_id: 'elbasi', iseGiris: '2024-03-15', maas: 35000, banka: 20000, elden: 15000, devamsiz: 6,
+      acik: [{ tarih: '2026-12-03', kasa: 'Elbaşı', tutar: -120 }, { tarih: '2026-12-11', kasa: 'Gömeç', tutar: -45.5 }] },
+    { id: 2, ad: 'Ayşe Demir', kasa_id: 'ormankoy', iseGiris: '2025-06-01', maas: 32000, banka: 25000, elden: 7000, devamsiz: 0,
+      acik: [{ tarih: '2026-12-07', kasa: 'Ormanköy', tutar: -80 }] },
+    { id: 3, ad: 'Mehmet Kaya', kasa_id: 'gomec', iseGiris: '2025-01-10', maas: 33000, banka: 0, elden: 33000, devamsiz: 12,
+      acik: [] }
+  ];
+
+  // ---- Yardımcılar ----
+  const $ = id => document.getElementById(id);
+  const TR = { minimumFractionDigits: 2, maximumFractionDigits: 2 };
+  const para = n => (Math.round(n * 100) / 100).toLocaleString('tr-TR', TR) + ' ₺';
+  const sayi = n => (Math.round(n * 100) / 100).toLocaleString('tr-TR', TR);
+  // Türkçe biçim: 35.000,50 → 35000.5
+  const pf = s => {
+    if (typeof s === 'number') return s;
+    const n = parseFloat(String(s || '').trim().replace(/\./g, '').replace(',', '.'));
+    return isNaN(n) ? 0 : n;
+  };
+  const tarihTR = t => { const [y, m, d] = String(t).split('-'); return `${d}.${m}.${y}`; };
+
+  function kidemMetni(iseGiris, donem) {
+    if (!iseGiris) return '';
+    const bas = new Date(iseGiris + 'T00:00:00');
+    const [y, m] = donem.split('-').map(Number);
+    const son = new Date(y, m, 0);
+    const gun = Math.max(0, Math.round((son - bas) / 86400000));
+    const yil = Math.floor(gun / 365), ay = Math.floor((gun % 365) / 30);
+    return `${yil} yıl ${ay} ay (${gun} gün)`;
+  }
+
+  // Kasa gün sonu farkı (yönetici paneliyle aynı formül)
+  function kasaFark(veri) {
+    let nakit = 0, adblue = 0;
+    ((veri && veri.z) || []).slice(0, 3).forEach(r => { nakit += pf(r.n); adblue += pf(r.a); });
+    const net = nakit - adblue;
+    const iadeTop = ((veri && veri.iadeler) || []).reduce((t, x) => t + pf(x.fiyat), 0);
+    const cikan = pf(veri && veri.cikan);
+    return cikan - (net - iadeTop);
+  }
+
+  async function bulutGet(yol) {
+    const r = await fetch(BULUT_URL + '/rest/v1/' + yol, { cache: 'no-store', headers: HEADERS });
+    if (!r.ok) throw new Error('HTTP ' + r.status);
+    return r.json();
+  }
+
+  // ---- Veri yükleme ----
+  let PERSONEL = [];
+  let secili = null;
+  let bulutVar = false;
+
+  async function personelleriYukle() {
+    const satirlar = await bulutGet('personeller?select=id,ad,kasa_id&aktif=eq.true&order=ad.asc');
+    PERSONEL = satirlar.map(r => ({
+      id: r.id, ad: r.ad, kasa_id: r.kasa_id, sube: KASA_AD[r.kasa_id] || r.kasa_id,
+      iseGiris: '', maas: 0, banka: 0, elden: 0, devamsiz: 0, acik: []
+    }));
+  }
+
+  function donemAraligi() {
+    const donem = $('donem').value;
+    const [y, m] = donem.split('-').map(Number);
+    const son = String(new Date(y, m, 0).getDate()).padStart(2, '0');
+    return { donem, bas: donem + '-01', son: donem + '-' + son };
+  }
+
+  async function donemVerisiYukle() {
+    if (!bulutVar) return; // örnek modda veriler sayfada duruyor
+    const { donem, bas, son } = donemAraligi();
+    const aralik = `and=(tarih.gte.${bas},tarih.lte.${son})`;
+    try {
+      const [maasSatirlari, kayitlar, manuel] = await Promise.all([
+        bulutGet(`personel_maas?select=personel_id,ise_giris,maas,devamsiz,banka,elden&donem=eq.${donem}`),
+        bulutGet(`kayitlar?select=tarih,kasa_id,personel,veri&${aralik}`),
+        bulutGet(`acik_kayitlari?select=id,personel_id,personel,tutar,tarih,aciklama&${aralik}`)
+      ]);
+      const maasMap = new Map(maasSatirlari.map(r => [r.personel_id, r]));
+
+      PERSONEL.forEach(p => {
+        const k = maasMap.get(p.id);
+        p.iseGiris = k && k.ise_giris ? k.ise_giris : '';
+        p.maas = k ? Number(k.maas) : 0;
+        p.devamsiz = k ? Number(k.devamsiz) : 0;
+        p.banka = k ? Number(k.banka) : 0;
+        p.elden = k ? Number(k.elden) : 0;
+        p.acik = [];
+
+        // Kasa gün sonu açıkları (aynı kasadaki aynı isimli personel)
+        kayitlar.forEach(x => {
+          if (x.kasa_id !== p.kasa_id) return;
+          const ad = x.personel || (x.veri && x.veri.personel) || '';
+          if (ad !== p.ad) return;
+          const f = kasaFark(x.veri || {});
+          if (f < -0.005) p.acik.push({ tarih: x.tarih, kasa: KASA_AD[x.kasa_id] || x.kasa_id, tutar: f });
+        });
+
+        // Manuel açık kayıtları (negatif = açık)
+        manuel.forEach(x => {
+          const eslesir = x.personel_id ? x.personel_id === p.id : x.personel === p.ad;
+          if (!eslesir) return;
+          const t = Number(x.tutar);
+          if (t < -0.005) p.acik.push({ tarih: x.tarih, kasa: 'Manuel', tutar: t, aciklama: x.aciklama || '' });
+        });
+      });
+    } catch (e) {
+      $('kayitDurum').textContent = 'Dönem verisi alınamadı (' + e.message + ').';
+      $('kayitDurum').style.color = 'var(--kirmizi)';
+    }
+  }
+
+  // ---- Hesap ----
+  function hesapla(p) {
+    const donem = $('donem').value;
+    const calismaSaat = Math.max(1, pf($('calismaSaat').value)) || 240;
+    const saatUcret = p.maas / calismaSaat;
+    const devamsizTutar = saatUcret * p.devamsiz;
+    const acikler = p.acik.filter(a => a.tarih.startsWith(donem));
+    const acikToplam = acikler.reduce((t, a) => t + Math.abs(a.tutar), 0);
+    const net = p.maas - devamsizTutar - acikToplam;
+    const eldenNet = p.elden - devamsizTutar - acikToplam;
+    const odenen = p.banka + eldenNet;
+    const kalan = net - odenen; // + ödenecek, − fazla ödeme
+    return { saatUcret, devamsizTutar, acikler, acikToplam, net, eldenNet, odenen, kalan };
+  }
+
+  // ---- Form ----
+  function doldurSecim() {
+    $('personel').innerHTML = PERSONEL.map(p => `<option value="${p.id}">${p.ad}</option>`).join('');
+  }
+
+  function formuYaz() {
+    if (!secili) return;
+    $('personel').value = secili.id;
+    $('sube').value = secili.sube;
+    $('kayitDurum').textContent = '';
+    $('kayitDurum').style.color = '';
+    $('secilenAd').textContent = secili.ad;
+    $('iseGiris').value = secili.iseGiris;
+    $('kidem').value = kidemMetni(secili.iseGiris, $('donem').value);
+    $('maas').value = sayi(secili.maas);
+    $('devamsiz').value = sayi(secili.devamsiz);
+    $('banka').value = sayi(secili.banka);
+    $('elden').value = sayi(secili.elden);
+    acikListeYaz();
+    guncelle();
+  }
+
+  function acikListeYaz() {
+    const donem = $('donem').value;
+    const liste = secili.acik.filter(a => a.tarih.startsWith(donem));
+    const toplam = liste.reduce((t, a) => t + Math.abs(a.tutar), 0);
+    $('acikListe').innerHTML = (liste.length
+      ? liste.map(a => `<div><span>${tarihTR(a.tarih)} · ${a.kasa}</span><b class="d-neg">${para(Math.abs(a.tutar))}</b></div>`).join('')
+      : '<div class="acik-bos">Bu dönemde kasa açığı yok.</div>')
+      + `<div style="border-bottom:0;margin-top:4px;font-weight:800"><span>Ay toplamı (${liste.length} kayıt)</span><b class="d-neg" style="font-size:16px">${para(toplam)}</b></div>`;
+  }
+
+  function guncelle() {
+    if (!secili) return;
+    // Girdileri modele yaz
+    secili.iseGiris = $('iseGiris').value;
+    secili.maas = pf($('maas').value);
+    secili.devamsiz = pf($('devamsiz').value);
+    secili.banka = pf($('banka').value);
+    secili.elden = pf($('elden').value);
+    $('kidem').value = kidemMetni(secili.iseGiris, $('donem').value);
+
+    const h = hesapla(secili);
+    $('devamsizTutar').value = sayi(h.devamsizTutar);
+    $('oMaas').textContent = para(secili.maas);
+    $('oSaat').textContent = para(h.saatUcret);
+    $('oDevSaat').textContent = sayi(secili.devamsiz);
+    $('oDev').textContent = para(h.devamsizTutar);
+    $('oAcik').textContent = para(h.acikToplam);
+    $('oNet').textContent = para(h.net);
+    $('oBanka').textContent = para(secili.banka);
+    $('oEldenNet').textContent = para(h.eldenNet);
+    $('eldenNet').value = sayi(h.eldenNet);
+
+    const kalanEl = $('oKalan'), durum = $('oDurum');
+    if (Math.abs(h.kalan) < 0.005) {
+      kalanEl.textContent = para(0); kalanEl.className = 'd-pos';
+      durum.className = 'durum tam'; durum.textContent = 'Maaş tam ödendi';
+    } else if (h.kalan > 0) {
+      kalanEl.textContent = para(h.kalan); kalanEl.className = 'd-neg';
+      durum.className = 'durum eksik'; durum.textContent = `Ödenecek kalan: ${para(h.kalan)}`;
+    } else {
+      kalanEl.textContent = para(h.kalan); kalanEl.className = 'd-turuncu';
+      durum.className = 'durum fazla'; durum.textContent = `Fazla ödeme: ${para(-h.kalan)}`;
+    }
+    ozetYaz();
+  }
+
+  function ozetYaz() {
+    const T = { maas: 0, dev: 0, acik: 0, net: 0, banka: 0, eldenNet: 0, kalan: 0 };
+    $('ozetGovde').innerHTML = PERSONEL.map(p => {
+      const h = hesapla(p);
+      T.maas += p.maas; T.dev += h.devamsizTutar; T.acik += h.acikToplam;
+      T.net += h.net; T.banka += p.banka; T.eldenNet += h.eldenNet; T.kalan += h.kalan;
+      const kalanCls = Math.abs(h.kalan) < 0.005 ? 'd-pos' : (h.kalan > 0 ? 'd-neg' : 'd-turuncu');
+      return `<tr class="sec ${secili && p.id === secili.id ? 'aktif' : ''}" data-id="${p.id}">
+        <td>${p.ad}</td><td>${p.sube}</td><td>${sayi(p.maas)}</td><td class="d-neg">${sayi(h.devamsizTutar)}</td>
+        <td class="d-neg">${sayi(h.acikToplam)}</td><td>${sayi(h.net)}</td>
+        <td>${sayi(p.banka)}</td><td>${sayi(h.eldenNet)}</td><td class="${kalanCls}">${sayi(h.kalan)}</td></tr>`;
+    }).join('');
+    $('ozetToplam').innerHTML = `<td>Toplam</td><td></td><td>${sayi(T.maas)}</td><td>${sayi(T.dev)}</td>
+      <td>${sayi(T.acik)}</td><td>${sayi(T.net)}</td><td>${sayi(T.banka)}</td><td>${sayi(T.eldenNet)}</td><td>${sayi(T.kalan)}</td>`;
+  }
+
+  // ---- Kayıt (personel_maas tablosuna yazar) ----
+  async function kayitEt() {
+    guncelle();
+    const durum = $('kayitDurum');
+    if (!bulutVar || !secili) {
+      durum.textContent = 'Bulut bağlantısı yok; kayıt yapılamadı.';
+      durum.style.color = 'var(--kirmizi)';
+      return;
+    }
+    const satir = {
+      donem: $('donem').value, personel_id: secili.id, ise_giris: secili.iseGiris || null,
+      maas: secili.maas, devamsiz: secili.devamsiz, banka: secili.banka, elden: secili.elden,
+      guncelleme: new Date().toISOString()
+    };
+    $('kayitBtn').disabled = true;
+    try {
+      const r = await fetch(BULUT_URL + '/rest/v1/personel_maas?on_conflict=donem,personel_id', {
+        method: 'POST',
+        headers: { ...HEADERS, 'Content-Type': 'application/json', Prefer: 'resolution=merge-duplicates,return=minimal' },
+        body: JSON.stringify(satir)
+      });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      durum.textContent = 'Buluta kaydedildi · ' + new Date().toLocaleString('tr-TR');
+      durum.style.color = 'var(--yesil)';
+    } catch (e) {
+      durum.textContent = 'Kayıt başarısız (' + e.message + ').';
+      durum.style.color = 'var(--kirmizi)';
+    } finally {
+      $('kayitBtn').disabled = false;
+    }
+  }
+
+  // ---- Olaylar ----
+  $('kayitBtn').addEventListener('click', kayitEt);
+  $('personel').addEventListener('change', e => {
+    secili = PERSONEL.find(p => String(p.id) === String(e.target.value)) || secili;
+    formuYaz();
+  });
+  $('ozetGovde').addEventListener('click', e => {
+    const tr = e.target.closest('tr[data-id]');
+    if (!tr) return;
+    secili = PERSONEL.find(p => String(p.id) === String(tr.dataset.id)) || secili;
+    formuYaz();
+  });
+  $('donem').addEventListener('change', async () => { await donemVerisiYukle(); formuYaz(); });
+  $('calismaSaat').addEventListener('input', guncelle);
+  $('iseGiris').addEventListener('input', guncelle);
+  ['maas', 'devamsiz', 'banka', 'elden'].forEach(id => {
+    const el = $(id);
+    el.addEventListener('input', guncelle);
+    el.addEventListener('blur', () => { el.value = sayi(pf(el.value)); guncelle(); });
+  });
+
+  // ---- Başlat ----
+  (async function baslat() {
+    try {
+      await personelleriYukle();
+      bulutVar = true;
+      $('bulutDurum').textContent = 'Bulut bağlı · ' + PERSONEL.length + ' personel';
+      $('bulutDurum').className = 'durum-bulut ok';
+    } catch (e) {
+      PERSONEL = ORNEK.map(p => ({ ...p, sube: KASA_AD[p.kasa_id] }));
+      bulutVar = false;
+      $('bulutDurum').textContent = 'Bulut bağlantısı yok · örnek veri';
+      $('bulutDurum').className = 'durum-bulut yok';
+    }
+    if (!PERSONEL.length) {
+      $('personel').innerHTML = '<option>Aktif personel yok</option>';
+      return;
+    }
+    secili = PERSONEL[0];
+    doldurSecim();
+    await donemVerisiYukle();
+    formuYaz();
+  })();
+</script>
+</body>
+</html>
