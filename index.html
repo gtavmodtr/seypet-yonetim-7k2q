@@ -131,6 +131,17 @@
 </style>
 </head>
 <body>
+<div id="diyalogZemin" style="display:none;position:fixed;inset:0;background:rgba(0,0,0,0.8);align-items:center;justify-content:center;padding:16px;z-index:1000;">
+  <div style="background:#16161a;border:1px solid #2a2a33;border-top:3px solid #ff7a1a;border-radius:14px;padding:22px;width:min(90vw,360px);">
+    <div id="diyalogMetin" style="font-size:0.95rem;line-height:1.4;color:#f5f5f5;margin-bottom:16px;white-space:pre-line;"></div>
+    <div style="display:flex;gap:8px;justify-content:flex-end;">
+      <button id="diyalogIptal" onclick="diyalogKapat(false)"
+              style="padding:10px 16px;border-radius:6px;border:1px solid #2a2a33;background:transparent;color:#f5f5f5;cursor:pointer;">İptal</button>
+      <button id="diyalogTamam" onclick="diyalogKapat(true)"
+              style="padding:10px 16px;border:none;border-radius:6px;background:#ff7a1a;color:#111;font-weight:800;cursor:pointer;">Tamam</button>
+    </div>
+  </div>
+</div>
 <div id="girisEkrani" style="position:fixed;inset:0;background:#0b0b0d;display:flex;align-items:center;justify-content:center;z-index:999;">
   <div style="background:#16161a;border:1px solid #2a2a33;border-top:3px solid #ff7a1a;border-radius:14px;padding:24px;width:min(90vw,340px);">
     <h2 style="margin:0 0 12px;color:#ff7a1a;font-size:1.05rem;text-transform:uppercase;">Yönetici Girişi</h2>
@@ -255,6 +266,29 @@
 </div>
 
 <script>
+  // ---- Sayfa içi uyarı ve onay penceresi ----
+  let diyalogCozum = null;
+
+  function diyalogAc(mesaj, onayli) {
+    return new Promise(resolve => {
+      diyalogCozum = resolve;
+      document.getElementById('diyalogMetin').textContent = mesaj;
+      document.getElementById('diyalogIptal').style.display = onayli ? '' : 'none';
+      document.getElementById('diyalogZemin').style.display = 'flex';
+      document.getElementById('diyalogTamam').focus();
+    });
+  }
+
+  function diyalogKapat(sonuc) {
+    document.getElementById('diyalogZemin').style.display = 'none';
+    const c = diyalogCozum;
+    diyalogCozum = null;
+    if (c) c(sonuc);
+  }
+
+  function uyari(mesaj) { return diyalogAc(mesaj, false); }
+  function onay(mesaj) { return diyalogAc(mesaj, true); }
+
   // ---- Yönetici girişi (şifre) ----
   const YONETICI_OZET = '761a36d03d788022c3d85607d02a11a9dd70993cb4306263d664644c700e0512';
   async function ozetAl(metin) {
@@ -412,7 +446,7 @@
   }
 
   async function kilidiAc(kasaId) {
-    if (!confirm('Bu kasanın kilidi açılsın mı? Kasa tekrar düzenlenebilir olacak.')) return;
+    if (!(await onay('Bu kasanın kilidi açılsın mı? Kasa tekrar düzenlenebilir olacak.'))) return;
     const r = await fetch(BULUT_URL + '/rest/v1/kayitlar?tarih=eq.' + encodeURIComponent(tarihInput.value) +
                           '&kasa_id=eq.' + kasaId, {
       method: 'PATCH',
@@ -420,7 +454,7 @@
                  'Content-Type': 'application/json', Prefer: 'return=minimal' },
       body: JSON.stringify({ kilitli: false })
     });
-    if (!r.ok) alert('Kilit açılamadı (' + r.status + ')');
+    if (!r.ok) uyari('Kilit açılamadı (' + r.status + ')');
     yenile();
   }
 
@@ -500,23 +534,23 @@
           guncelleme: new Date().toISOString()
         })
       });
-      if (!r.ok) { alert('Kaydedilemedi (' + r.status + ')'); return; }
+      if (!r.ok) { uyari('Kaydedilemedi (' + r.status + ')'); return; }
       modalKapat();
       yenile();
     } catch (e) {
-      alert('Bağlantı hatası, kaydedilemedi.');
+      uyari('Bağlantı hatası, kaydedilemedi.');
     }
   }
 
   async function silKayit(kasaId) {
     const ad = KASALAR.find(k => k.id === kasaId).ad;
-    if (!confirm(ad + ' kasasının bu günkü kaydı kalıcı olarak silinsin mi?')) return;
+    if (!(await onay(ad + ' kasasının bu günkü kaydı kalıcı olarak silinsin mi?'))) return;
     try {
       const r = await fetch(kayitUrl(kasaId), { method: 'DELETE', headers: bulutBasliklar() });
-      if (!r.ok) { alert('Silinemedi (' + r.status + ')'); return; }
+      if (!r.ok) { uyari('Silinemedi (' + r.status + ')'); return; }
       yenile();
     } catch (e) {
-      alert('Bağlantı hatası, silinemedi.');
+      uyari('Bağlantı hatası, silinemedi.');
     }
   }
 
@@ -580,23 +614,23 @@
   async function raporGetir() {
     const a = document.getElementById('raporBas').value;
     const b = document.getElementById('raporBit').value;
-    if (!a || !b || a > b) { alert('Lütfen geçerli bir tarih aralığı seçin.'); return; }
+    if (!a || !b || a > b) { uyari('Lütfen geçerli bir tarih aralığı seçin.'); return; }
     const url = BULUT_URL + '/rest/v1/kayitlar?select=tarih,kasa_id,kasa_adi,personel,veri' +
                 '&and=(tarih.gte.' + a + ',tarih.lte.' + b + ')&order=tarih.asc';
     try {
       const r = await fetch(url, { cache: 'no-store',
         headers: { apikey: BULUT_ANAHTAR, Authorization: 'Bearer ' + BULUT_ANAHTAR } });
-      if (!r.ok) { alert('Rapor alınamadı (' + r.status + ')'); return; }
+      if (!r.ok) { uyari('Rapor alınamadı (' + r.status + ')'); return; }
       const satirlar = await r.json();
       raporVeri = raporHesapla(satirlar);
       raporuCiz(raporVeri);
     } catch (e) {
-      alert('Bağlantı hatası, rapor alınamadı.');
+      uyari('Bağlantı hatası, rapor alınamadı.');
     }
   }
 
   function raporCsv() {
-    if (!raporVeri) { alert('Önce raporu getirin.'); return; }
+    if (!raporVeri) { uyari('Önce raporu getirin.'); return; }
     const sayi = v => Number(v).toFixed(2).replace('.', ',');
     const satirlar = [['Personel', 'Kasalar', 'Nakit (AdBlue düşülmüş)', 'Kredi Kartı', 'AdBlue (bilgi, toplama dahil değil)', 'Toplam',
                        'TEKEL %0', 'GIDA %1', 'İÇECEK %10', 'MUH.MAL %20', 'Gün']];
@@ -631,7 +665,7 @@
     try {
       const r = await fetch(BULUT_URL + '/rest/v1/personeller?select=id,ad,aktif&kasa_id=eq.' + kasaId + '&order=ad.asc',
         { cache: 'no-store', headers: { apikey: BULUT_ANAHTAR, Authorization: 'Bearer ' + BULUT_ANAHTAR } });
-      if (!r.ok) { alert('Liste alınamadı (' + r.status + ')'); return; }
+      if (!r.ok) { uyari('Liste alınamadı (' + r.status + ')'); return; }
       pListe = await r.json();
       if (pListe.length === 0) {
         govde.innerHTML = '<tr class="bos"><td colspan="3">Bu kasaya personel eklenmemiş.</td></tr>';
@@ -643,7 +677,7 @@
         `<button class="secondary kucuk" onclick="personelDurumDegistir(${i})">${p.aktif ? 'Pasif yap' : 'Aktif yap'}</button>` +
         `<button class="danger kucuk" onclick="personelSil(${i})">Sil</button></td></tr>`).join('');
     } catch (e) {
-      alert('Bağlantı hatası.');
+      uyari('Bağlantı hatası.');
     }
   }
 
@@ -668,7 +702,7 @@
     const kasaId = document.getElementById('pKasa').value;
     const ad = document.getElementById('pAd').value.trim();
     const sifre = document.getElementById('pSifre').value;
-    if (!ad) { alert('Personel adını girin.'); return; }
+    if (!ad) { uyari('Personel adını girin.'); return; }
     const basliklar = { apikey: BULUT_ANAHTAR, Authorization: 'Bearer ' + BULUT_ANAHTAR,
                         'Content-Type': 'application/json', Prefer: 'return=minimal' };
     try {
@@ -679,16 +713,16 @@
         r = await fetch(BULUT_URL + '/rest/v1/personeller?id=eq.' + duzenlenenPersonel,
           { method: 'PATCH', headers: basliklar, body: JSON.stringify(govde) });
       } else {
-        if (!sifre) { alert('Personel şifresi girin.'); return; }
+        if (!sifre) { uyari('Personel şifresi girin.'); return; }
         r = await fetch(BULUT_URL + '/rest/v1/personeller',
           { method: 'POST', headers: basliklar,
             body: JSON.stringify({ kasa_id: kasaId, ad: ad, sifre_hash: await sifreHash(sifre), aktif: true }) });
       }
-      if (!r.ok) { alert('Kaydedilemedi (' + r.status + ')'); return; }
+      if (!r.ok) { uyari('Kaydedilemedi (' + r.status + ')'); return; }
       personelFormTemizle();
       personelListele();
     } catch (e) {
-      alert('Bağlantı hatası, kaydedilemedi.');
+      uyari('Bağlantı hatası, kaydedilemedi.');
     }
   }
 
@@ -696,16 +730,16 @@
     const p = pListe[i];
     const r = await fetch(BULUT_URL + '/rest/v1/personeller?id=eq.' + p.id,
       { method: 'PATCH', headers: bulutBasliklar(), body: JSON.stringify({ aktif: !p.aktif }) });
-    if (!r.ok) { alert('Güncellenemedi (' + r.status + ')'); return; }
+    if (!r.ok) { uyari('Güncellenemedi (' + r.status + ')'); return; }
     personelListele();
   }
 
   async function personelSil(i) {
     const p = pListe[i];
-    if (!confirm(p.ad + ' personeli silinsin mi?')) return;
+    if (!(await onay(p.ad + ' personeli silinsin mi?'))) return;
     const r = await fetch(BULUT_URL + '/rest/v1/personeller?id=eq.' + p.id,
       { method: 'DELETE', headers: bulutBasliklar() });
-    if (!r.ok) { alert('Silinemedi (' + r.status + ')'); return; }
+    if (!r.ok) { uyari('Silinemedi (' + r.status + ')'); return; }
     personelListele();
   }
 
