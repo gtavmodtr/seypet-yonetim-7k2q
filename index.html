@@ -236,14 +236,14 @@
       <thead>
         <tr>
           <th>Kasa</th><th>Personel</th><th>Nakit (AdBlue düşülmüş)</th><th>Kredi Kartı</th>
-          <th>AdBlue</th><th>Toplam</th><th>Kasadan Çıkan</th><th>İade</th><th>Fark</th><th>Durum</th><th>Son Gönderim</th><th>İşlem</th>
+          <th>AdBlue</th><th>Fiş İptal (bilgi)</th><th>Toplam</th><th>Kasadan Çıkan</th><th>İade</th><th>Fark</th><th>Durum</th><th>Son Gönderim</th><th>İşlem</th>
         </tr>
       </thead>
       <tbody id="govde"></tbody>
       <tfoot>
         <tr>
           <td>Genel Toplam</td><td></td>
-          <td id="gNakit">-</td><td id="gKart">-</td><td id="gAdblue">-</td>
+          <td id="gNakit">-</td><td id="gKart">-</td><td id="gAdblue">-</td><td id="gFis">-</td>
           <td class="genel" id="gToplam">-</td><td id="gCikan">-</td><td id="gIade">-</td><td id="gFark">-</td><td></td><td></td><td></td>
         </tr>
       </tfoot>
@@ -270,7 +270,7 @@
         <thead>
           <tr>
             <th>Personel</th><th>Kasalar</th><th>Nakit (AdBlue düşülmüş)</th><th>Kredi Kartı</th><th>AdBlue (bilgi, toplama dahil değil)</th>
-            <th>Toplam</th><th>TEKEL %0</th><th>GIDA %1</th><th>İÇECEK %10</th><th>MUH.MAL %20</th><th>Gün</th><th>İade</th><th>Fark</th><th>Ek Açık / Fazla</th><th>Net</th>
+            <th>Toplam</th><th>TEKEL %0</th><th>GIDA %1</th><th>İÇECEK %10</th><th>MUH.MAL %20</th><th>Fiş İptal (bilgi)</th><th>Gün</th><th>İade</th><th>Fark</th><th>Ek Açık / Fazla</th><th>Net</th>
           </tr>
         </thead>
         <tbody id="raporGovde"></tbody>
@@ -279,7 +279,7 @@
             <td>Genel Toplam</td><td></td>
             <td id="rNakit">-</td><td id="rKart">-</td><td id="rAdblue">-</td>
             <td class="genel" id="rToplam">-</td>
-            <td id="rTekel">-</td><td id="rGida">-</td><td id="rIcecek">-</td><td id="rMuh">-</td><td id="rGun">-</td><td id="rIade">-</td><td id="rFark">-</td><td id="rManuel">-</td><td id="rNet">-</td>
+            <td id="rTekel">-</td><td id="rGida">-</td><td id="rIcecek">-</td><td id="rMuh">-</td><td id="rFis">-</td><td id="rGun">-</td><td id="rIade">-</td><td id="rFark">-</td><td id="rManuel">-</td><td id="rNet">-</td>
           </tr>
         </tfoot>
       </table>
@@ -432,12 +432,12 @@
 
   // Bir kasa kaydından hesapları çıkarır (kasa programındaki formülle aynı)
   function hesaplar(d) {
-    let nakit = 0, kart = 0, adblue = 0;
-    (d.z || []).slice(0, 3).forEach(r => { nakit += pf(r.n); kart += pf(r.c); adblue += pf(r.a); });
+    let nakit = 0, kart = 0, adblue = 0, fis = 0;
+    (d.z || []).slice(0, 3).forEach(r => { nakit += pf(r.n); kart += pf(r.c); adblue += pf(r.a); fis += pf(r.i); });
     const net = nakit - adblue;
     const iadeTop = (d.iadeler || []).reduce((t, x) => t + pf(x.fiyat), 0);
     const cikan = pf(d.cikan);
-    return { net, kart, adblue, toplam: net + kart, cikan, iade: iadeTop, fark: cikan - (net - iadeTop) };
+    return { net, kart, adblue, fis, toplam: net + kart, cikan, iade: iadeTop, fark: cikan - (net - iadeTop) };
   }
 
   function saatYaz(iso) {
@@ -485,7 +485,7 @@
   }
 
   function tabloyuCiz(veri) {
-    let gN = 0, gK = 0, gA = 0, gT = 0, gC = 0, gF = 0, gI = 0, gelen = 0;
+    let gN = 0, gK = 0, gA = 0, gT = 0, gC = 0, gF = 0, gI = 0, gFi = 0, gelen = 0;
     govde.innerHTML = '';
 
     KASALAR.forEach(k => {
@@ -494,14 +494,14 @@
 
       if (!kayit) {
         tr.className = 'bos';
-        tr.innerHTML = `<td class="kasa">${k.ad}</td><td colspan="9">Bu gün için veri gelmedi</td><td>-</td><td></td>`;
+        tr.innerHTML = `<td class="kasa">${k.ad}</td><td colspan="10">Bu gün için veri gelmedi</td><td>-</td><td></td>`;
         govde.appendChild(tr);
         return;
       }
 
       gelen++;
       const h = hesaplar(kayit.data);
-      gN += h.net; gK += h.kart; gA += h.adblue; gT += h.toplam; gC += h.cikan; gF += h.fark;
+      gN += h.net; gK += h.kart; gA += h.adblue; gFi += h.fis; gT += h.toplam; gC += h.cikan; gF += h.fark;
       const f = farkHucre(h.fark);
       const iadeTop = (kayit.data.iadeler || []).reduce((t, x) => t + pf(x.fiyat), 0);
       gI += iadeTop;
@@ -513,6 +513,7 @@
         <td>${para.format(h.net)}</td>
         <td>${para.format(h.kart)}</td>
         <td>${para.format(h.adblue)}</td>
+        <td>${para.format(h.fis)}</td>
         <td>${para.format(h.toplam)}</td>
         <td>${para.format(h.cikan)}</td>
         <td class="iade-hucre" onclick="iadeDetayAc('${k.id}')" title="İade detayı için tıklayın">${para.format(iadeTop)}</td>
@@ -526,6 +527,7 @@
     document.getElementById('gNakit').textContent = para.format(gN);
     document.getElementById('gKart').textContent = para.format(gK);
     document.getElementById('gAdblue').textContent = para.format(gA);
+    document.getElementById('gFis').textContent = para.format(gFi);
     document.getElementById('gToplam').textContent = para.format(gT);
     document.getElementById('gCikan').textContent = para.format(gC);
     document.getElementById('gIade').textContent = para.format(gI);
@@ -579,11 +581,12 @@
     const ad = KASALAR.find(k => k.id === kasaId).ad;
     let satirlar = '';
     for (let z = 0; z < 3; z++) {
-      const r = (d.z && d.z[z]) || { n: '', c: '', a: '', tk: '', gd: '', ic: '', mm: '' };
+      const r = (d.z && d.z[z]) || { n: '', c: '', a: '', i: '', tk: '', gd: '', ic: '', mm: '' };
       satirlar += `<tr><td>Z Raporu ${z + 1}</td>
         <td><input class="tutar" data-z="${z}" data-tip="n" value="${kacis(r.n)}"></td>
         <td><input class="tutar" data-z="${z}" data-tip="c" value="${kacis(r.c)}"></td>
         <td><input class="tutar" data-z="${z}" data-tip="a" value="${kacis(r.a)}"></td>
+        <td><input class="tutar" data-z="${z}" data-tip="i" value="${kacis(r.i || '')}"></td>
         <td><input class="tutar" data-z="${z}" data-tip="tk" value="${kacis(r.tk || '')}"></td>
         <td><input class="tutar" data-z="${z}" data-tip="gd" value="${kacis(r.gd || '')}"></td>
         <td><input class="tutar" data-z="${z}" data-tip="ic" value="${kacis(r.ic || '')}"></td>
@@ -596,7 +599,7 @@
       <label>Kasadan çıkan nakit</label>
       <input class="tutar" id="mCikan" value="${kacis(d.cikan || '')}">
       <table class="modal-tablo">
-        <thead><tr><th></th><th>Nakit</th><th>Kredi Kartı</th><th>AdBlue</th><th>TEKEL %0</th><th>GIDA %1</th><th>İÇECEK %10</th><th>MUH.MAL %20</th></tr></thead>
+        <thead><tr><th></th><th>Nakit</th><th>Kredi Kartı</th><th>AdBlue</th><th>Fiş İptal (bilgi)</th><th>TEKEL %0</th><th>GIDA %1</th><th>İÇECEK %10</th><th>MUH.MAL %20</th></tr></thead>
         <tbody>${satirlar}</tbody>
       </table>
       <h3 class="mBolum">İade Ürün</h3>
@@ -630,7 +633,7 @@
     const zler = [];
     for (let z = 0; z < 3; z++) {
       const oku = tip => document.querySelector(`#modal input[data-z="${z}"][data-tip="${tip}"]`).value.trim();
-      zler.push({ n: oku('n'), c: oku('c'), a: oku('a'), tk: oku('tk'), gd: oku('gd'), ic: oku('ic'), mm: oku('mm') });
+      zler.push({ n: oku('n'), c: oku('c'), a: oku('a'), i: oku('i'), tk: oku('tk'), gd: oku('gd'), ic: oku('ic'), mm: oku('mm') });
     }
     const yeniVeri = {
       personel: document.getElementById('mPersonel').value.trim(),
@@ -678,7 +681,7 @@
       const ad = (s.personel || d.personel || '').trim() || 'Belirtilmemiş';
       if (!gruplar[ad]) {
         gruplar[ad] = { personel: ad, kasaSet: new Set(), nakit: 0, kart: 0, adblue: 0, toplam: 0,
-                        tekel: 0, gida: 0, icecek: 0, muh: 0, gun: 0, iade: 0, fark: 0, manuel: 0 };
+                        tekel: 0, gida: 0, icecek: 0, muh: 0, gun: 0, iade: 0, fis: 0, fark: 0, manuel: 0 };
       }
       const g = gruplar[ad];
       const h = hesaplar(d);
@@ -688,14 +691,14 @@
       g.kasaSet.add(s.kasa_adi || s.kasa_id);
       g.nakit += h.net; g.kart += h.kart; g.adblue += h.adblue; g.toplam += h.toplam;
       (d.z || []).slice(0, 3).forEach(z => {
-        g.tekel += pf(z.tk); g.gida += pf(z.gd); g.icecek += pf(z.ic); g.muh += pf(z.mm);
+        g.tekel += pf(z.tk); g.gida += pf(z.gd); g.icecek += pf(z.ic); g.muh += pf(z.mm); g.fis += pf(z.i);
       });
     });
     acikKayitlari.forEach(a => {
       const ad = (a.personel || '').trim() || 'Belirtilmemiş';
       if (!gruplar[ad]) {
         gruplar[ad] = { personel: ad, kasaSet: new Set(), nakit: 0, kart: 0, adblue: 0, toplam: 0,
-                        tekel: 0, gida: 0, icecek: 0, muh: 0, gun: 0, iade: 0, fark: 0, manuel: 0 };
+                        tekel: 0, gida: 0, icecek: 0, muh: 0, gun: 0, iade: 0, fis: 0, fark: 0, manuel: 0 };
       }
       gruplar[ad].manuel += pf(String(a.tutar));
     });
@@ -707,10 +710,10 @@
   function raporuCiz(rows) {
     const govde = document.getElementById('raporGovde');
     govde.innerHTML = '';
-    const top = { nakit: 0, kart: 0, adblue: 0, toplam: 0, tekel: 0, gida: 0, icecek: 0, muh: 0, gun: 0, iade: 0, fark: 0, manuel: 0 };
+    const top = { nakit: 0, kart: 0, adblue: 0, toplam: 0, tekel: 0, gida: 0, icecek: 0, muh: 0, gun: 0, iade: 0, fis: 0, fark: 0, manuel: 0 };
 
     if (rows.length === 0) {
-      govde.innerHTML = '<tr class="bos"><td colspan="16">Bu aralıkta veri yok</td></tr>';
+      govde.innerHTML = '<tr class="bos"><td colspan="17">Bu aralıkta veri yok</td></tr>';
     }
     rows.forEach(r => {
       Object.keys(top).forEach(k => top[k] += r[k]);
@@ -720,7 +723,7 @@
         <td>${para.format(r.nakit)}</td><td>${para.format(r.kart)}</td><td>${para.format(r.adblue)}</td>
         <td>${para.format(r.toplam)}</td>
         <td>${para.format(r.tekel)}</td><td>${para.format(r.gida)}</td>
-        <td>${para.format(r.icecek)}</td><td>${para.format(r.muh)}</td><td>${r.gun}</td><td>${para.format(r.iade)}</td><td class="fark ${farkHucre(r.fark).sinif}">${farkHucre(r.fark).metin}</td><td>${para.format(r.manuel)}</td><td class="fark ${farkHucre(r.fark + r.manuel).sinif}">${farkHucre(r.fark + r.manuel).metin}</td>`;
+        <td>${para.format(r.icecek)}</td><td>${para.format(r.muh)}</td><td>${para.format(r.fis)}</td><td>${r.gun}</td><td>${para.format(r.iade)}</td><td class="fark ${farkHucre(r.fark).sinif}">${farkHucre(r.fark).metin}</td><td>${para.format(r.manuel)}</td><td class="fark ${farkHucre(r.fark + r.manuel).sinif}">${farkHucre(r.fark + r.manuel).metin}</td>`;
       govde.appendChild(tr);
     });
 
@@ -732,6 +735,7 @@
     document.getElementById('rGida').textContent = para.format(top.gida);
     document.getElementById('rIcecek').textContent = para.format(top.icecek);
     document.getElementById('rMuh').textContent = para.format(top.muh);
+    document.getElementById('rFis').textContent = para.format(top.fis);
     document.getElementById('rGun').textContent = top.gun;
     document.getElementById('rIade').textContent = para.format(top.iade);
     document.getElementById('rFark').textContent = farkHucre(top.fark).metin;
@@ -776,9 +780,9 @@
     if (!raporVeri) { uyari('Önce raporu getirin.'); return; }
     const sayi = v => Number(v).toFixed(2).replace('.', ',');
     const satirlar = [['Personel', 'Kasalar', 'Nakit (AdBlue düşülmüş)', 'Kredi Kartı', 'AdBlue (bilgi, toplama dahil değil)', 'Toplam',
-                       'TEKEL %0', 'GIDA %1', 'İÇECEK %10', 'MUH.MAL %20', 'Gün', 'İade', 'Fark', 'Ek Açık / Fazla', 'Net']];
+                       'TEKEL %0', 'GIDA %1', 'İÇECEK %10', 'MUH.MAL %20', 'Fiş İptal (bilgi)', 'Gün', 'İade', 'Fark', 'Ek Açık / Fazla', 'Net']];
     raporVeri.forEach(r => satirlar.push([r.personel, r.kasalar, sayi(r.nakit), sayi(r.kart), sayi(r.adblue),
-      sayi(r.toplam), sayi(r.tekel), sayi(r.gida), sayi(r.icecek), sayi(r.muh), r.gun, sayi(r.iade), sayi(r.fark), sayi(r.manuel), sayi(r.fark + r.manuel)]));
+      sayi(r.toplam), sayi(r.tekel), sayi(r.gida), sayi(r.icecek), sayi(r.muh), sayi(r.fis), r.gun, sayi(r.iade), sayi(r.fark), sayi(r.manuel), sayi(r.fark + r.manuel)]));
     const csv = '\ufeff' + satirlar.map(s => s.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(';')).join('\r\n');
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
