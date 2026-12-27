@@ -150,6 +150,30 @@
     th, td, tfoot td { color: #000 !important; background: #fff !important; }
     td.kasa, tfoot td.genel { color: #000 !important; }
   }
+
+  /* ---- Mobil görünüm: geniş tablolar kart olarak, dokunma alanları büyük ---- */
+  @media (max-width: 760px) {
+    body { padding: 10px !important; }
+    .ust { gap: 8px; }
+    .ust button, .ust input, .ust select, button, input, select { min-height: 42px; }
+    .modal { width: calc(100vw - 20px) !important; max-width: none !important; max-height: 92vh; overflow-y: auto; }
+    .modal-genis { max-width: none !important; }
+    .acik-form, .mIadeEkle { grid-template-columns: 1fr 1fr !important; }
+    .ozet { grid-template-columns: 1fr 1fr !important; }
+    .modal-tablo thead { display: none; }
+    table thead { display: none; }
+    table, tbody, tfoot, tr, td { display: block; width: 100%; }
+    tbody tr, tfoot tr { border: 1px solid var(--border, #173a4f); border-radius: 10px; margin: 8px 0; padding: 6px 10px; background: var(--card, #0b1c28); }
+    tfoot tr { background: var(--card-2, #10283a); }
+    td { display: flex !important; justify-content: space-between; align-items: center; gap: 10px; border: none !important; padding: 5px 0 !important; text-align: right !important; white-space: normal !important; }
+    td::before { content: attr(data-label); color: var(--muted, #9fc7d6); font-size: 0.78rem; text-align: left; flex-shrink: 0; }
+    td[data-label=""]::before { content: none; }
+    td[colspan] { justify-content: center; }
+    td.islem { justify-content: flex-end; flex-wrap: wrap; }
+    td.islem button { min-height: 40px; }
+    .modal-tablo tr { border: none; padding: 0; margin: 0; background: none; }
+    .modal-tablo td { padding: 4px 0 !important; }
+  }
 </style>
 <style id="tasarim-imza-stil">
   .tasarim-imza {
@@ -1101,6 +1125,22 @@
   yenile();
   // Kasalardan gelen veriler canlı görünsün diye her 20 saniyede bir yenile
   setInterval(yenile, 20000);
+
+  // Mobilde tabloların hücrelerine sütun adını ekler (kart görünümü için)
+  function mobilEtiketle() {
+    document.querySelectorAll('table').forEach(t => {
+      const basliklar = [...t.querySelectorAll('thead th')].map(th => th.textContent.trim());
+      if (!basliklar.length) return;
+      t.querySelectorAll('tbody tr, tfoot tr').forEach(tr => {
+        [...tr.children].forEach((td, i) => {
+          if (td.colSpan > 1 || td.dataset.label !== undefined) return;
+          td.dataset.label = basliklar[i] || '';
+        });
+      });
+    });
+  }
+  new MutationObserver(() => mobilEtiketle()).observe(document.body, { childList: true, subtree: true });
+  mobilEtiketle();
 </script>
 <footer class="tasarim-imza"><span class="imza-nokta"></span><span>Design by <b>Orhan Biltekin</b></span></footer>
 </body>
