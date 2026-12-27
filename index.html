@@ -715,6 +715,7 @@
     return k ? KASA_RENKLERI[k.id] : '';
   }
   let raporVeri = null;
+  let raporSatirlari = [];
 
   function raporHesapla(satirlar, acikKayitlari = []) {
     const gruplar = {};
@@ -757,7 +758,7 @@
     if (rows.length === 0) {
       govde.innerHTML = '<tr class="bos"><td colspan="17">Bu aralıkta veri yok</td></tr>';
     }
-    rows.forEach(r => {
+    rows.forEach((r, idx) => {
       Object.keys(top).forEach(k => top[k] += r[k]);
       const tr = document.createElement('tr');
       tr.innerHTML = `
@@ -765,7 +766,7 @@
         <td>${para.format(r.nakit)}</td><td>${para.format(r.kart)}</td><td>${para.format(r.adblue)}</td>
         <td>${para.format(r.toplam)}</td>
         <td>${para.format(r.tekel)}</td><td>${para.format(r.gida)}</td>
-        <td>${para.format(r.icecek)}</td><td>${para.format(r.muh)}</td><td>${para.format(r.fis)}</td><td>${r.gun}</td><td>${para.format(r.iade)}</td><td>${para.format(r.manuel)}</td><td class="fark ${farkHucre(r.fark + r.manuel).sinif}">${farkHucre(r.fark + r.manuel).metin}</td>`;
+        <td>${para.format(r.icecek)}</td><td>${para.format(r.muh)}</td><td>${para.format(r.fis)}</td><td>${r.gun}</td><td class="iade-hucre" onclick="raporIadeAc(${idx})" title="İade detayı için tıklayın">${para.format(r.iade)}</td><td>${para.format(r.manuel)}</td><td class="fark ${farkHucre(r.fark + r.manuel).sinif}">${farkHucre(r.fark + r.manuel).metin}</td>`;
       govde.appendChild(tr);
     });
 
@@ -810,6 +811,7 @@
         }))
         .filter(x => Math.abs(pf(String(x.fark))) > 0.005);
       acikListesiCiz(acikKayitlari, gunlukListe);
+      raporSatirlari = satirlar;
       raporVeri = raporHesapla(satirlar, acikKayitlari);
       raporuCiz(raporVeri);
     } catch (e) {
@@ -1028,6 +1030,35 @@
         liste.map(x => `<tr><td>${kacis(x.barkod || '')}</td><td>${kacis(x.urun || '')}</td>` +
           `<td>${para.format(pf(x.fiyat))}</td><td>${kacis(x.tarih || '')}</td><td>${kacis(x.saat || '')}</td></tr>`).join('') +
         `</tbody><tfoot><tr><td colspan="2">Toplam (${liste.length} ürün)</td><td>${para.format(toplam)}</td><td></td><td></td></tr></tfoot></table>`;
+    }
+    document.getElementById('iadeDetayModal').style.display = 'flex';
+  }
+
+  // Genel raporda bir personelin tüm iadelerini tarih, saat ve kasa bilgisiyle gösterir
+  function raporIadeAc(idx) {
+    const r = raporVeri[idx];
+    if (!r) return;
+    const liste = [];
+    raporSatirlari.forEach(s => {
+      const ad = ((s.personel || (s.veri && s.veri.personel) || '').trim()) || 'Belirtilmemiş';
+      if (ad !== r.personel) return;
+      ((s.veri && s.veri.iadeler) || []).forEach(x => liste.push({
+        tarih: s.tarih, saat: x.saat || '', kasa: s.kasa_adi || s.kasa_id,
+        barkod: x.barkod || '', urun: x.urun || '', fiyat: pf(x.fiyat)
+      }));
+    });
+    liste.sort((a, b) => (a.tarih + a.saat < b.tarih + b.saat ? -1 : a.tarih + a.saat > b.tarih + b.saat ? 1 : 0));
+    document.getElementById('iadeDetayBaslik').textContent = r.personel + ' - İade Detayı';
+    const icerik = document.getElementById('iadeDetayIcerik');
+    if (liste.length === 0) {
+      icerik.innerHTML = '<p class="iade-detay-bos">Bu aralıkta iade kaydı yok.</p>';
+    } else {
+      const toplam = liste.reduce((t, x) => t + x.fiyat, 0);
+      icerik.innerHTML =
+        '<table class="modal-tablo"><thead><tr><th>Tarih</th><th>Saat</th><th>Kasa</th><th>Barkod</th><th>Ürün</th><th>Fiyat</th></tr></thead><tbody>' +
+        liste.map(x => `<tr><td>${kacis(x.tarih)}</td><td>${kacis(x.saat)}</td><td>${kacis(x.kasa)}</td>` +
+          `<td>${kacis(x.barkod)}</td><td>${kacis(x.urun)}</td><td>${para.format(x.fiyat)}</td></tr>`).join('') +
+        `</tbody><tfoot><tr><td colspan="5">Toplam (${liste.length} ürün)</td><td>${para.format(toplam)}</td></tr></tfoot></table>`;
     }
     document.getElementById('iadeDetayModal').style.display = 'flex';
   }
