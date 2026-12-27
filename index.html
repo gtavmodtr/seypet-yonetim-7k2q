@@ -151,6 +151,15 @@
     td.kasa, tfoot td.genel { color: #000 !important; }
   }
 
+  /* ---- Masaüstünde kasiyer raporu ekrana sığsın (kaydırma olmadan) ---- */
+  @media (min-width: 1100px) {
+    #raporTablo { table-layout: fixed; }
+    #raporTablo th, #raporTablo td { padding: 8px 3px; font-size: 0.74rem; white-space: normal; word-break: keep-all; }
+    #raporTablo th { line-height: 1.25; }
+    #raporTablo td:first-child, #raporTablo th:first-child { width: 11%; }
+    #raporTablo td:nth-child(2), #raporTablo th:nth-child(2) { width: 9%; }
+  }
+
   /* ---- Mobil görünüm: geniş tablolar kart olarak, dokunma alanları büyük ---- */
   @media (max-width: 760px) {
     body { padding: 10px !important; }
