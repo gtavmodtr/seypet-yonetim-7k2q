@@ -839,19 +839,64 @@
     }
   }
 
+  // Excel çıktısında hangi sütunların olacağını seçmek için kullanılan sütun listesi
+  const RAPOR_SUTUNLARI = [
+    { k: 'nakit', ad: 'Nakit (AdBlue düşülmüş)', deger: r => r.nakit },
+    { k: 'kart', ad: 'Kredi Kartı', deger: r => r.kart },
+    { k: 'adblue', ad: 'AdBlue (bilgi, toplama dahil değil)', deger: r => r.adblue },
+    { k: 'toplam', ad: 'Toplam', deger: r => r.toplam },
+    { k: 'tekel', ad: 'TEKEL %0', deger: r => r.tekel },
+    { k: 'gida', ad: 'GIDA %1', deger: r => r.gida },
+    { k: 'icecek', ad: 'İÇECEK %10', deger: r => r.icecek },
+    { k: 'muh', ad: 'MUH.MAL %20', deger: r => r.muh },
+    { k: 'fis', ad: 'Fiş İptal (bilgi)', deger: r => r.fis },
+    { k: 'gun', ad: 'Gün', deger: r => r.gun, tam: true },
+    { k: 'iade', ad: 'İade', deger: r => r.iade },
+    { k: 'manuel', ad: 'Ek Açık / Fazla', deger: r => r.manuel },
+    { k: 'net', ad: 'Net', deger: r => r.fark + r.manuel }
+  ];
+
   function raporCsv() {
     if (!raporVeri) { uyari('Önce raporu getirin.'); return; }
+    document.getElementById('modalIcerik').innerHTML = `
+      <h2>Excel için sütun seç</h2>
+      <p style="color:var(--muted);font-size:0.85rem;margin:0 0 10px">Personel ve Kasalar her zaman dahil edilir.</p>
+      <div style="display:grid;grid-template-columns:1fr 1fr;gap:8px 14px">
+        ${RAPOR_SUTUNLARI.map(c => `<label style="display:flex;gap:8px;align-items:center;margin:0;color:var(--text)"><input type="checkbox" class="csvSec" value="${c.k}" checked style="width:auto"> ${c.ad}</label>`).join('')}
+      </div>
+      <div class="modal-alt" style="justify-content:space-between">
+        <div style="display:flex;gap:8px">
+          <button class="secondary" onclick="csvHepsi(true)">Tümünü seç</button>
+          <button class="secondary" onclick="csvHepsi(false)">Hiçbirini seçme</button>
+        </div>
+        <div style="display:flex;gap:8px">
+          <button class="secondary" onclick="modalKapat()">Vazgeç</button>
+          <button onclick="raporCsvIndir()">Excel indir</button>
+        </div>
+      </div>`;
+    document.getElementById('modal').style.display = 'flex';
+  }
+
+  function csvHepsi(durum) {
+    document.querySelectorAll('.csvSec').forEach(c => c.checked = durum);
+  }
+
+  function raporCsvIndir() {
+    if (!raporVeri) { uyari('Önce raporu getirin.'); return; }
+    const secili = RAPOR_SUTUNLARI.filter(c => document.querySelector('.csvSec[value="' + c.k + '"]').checked);
+    if (secili.length === 0) { uyari('En az bir sütun seçin.'); return; }
     const sayi = v => Number(v).toFixed(2).replace('.', ',');
-    const satirlar = [['Personel', 'Kasalar', 'Nakit (AdBlue düşülmüş)', 'Kredi Kartı', 'AdBlue (bilgi, toplama dahil değil)', 'Toplam',
-                       'TEKEL %0', 'GIDA %1', 'İÇECEK %10', 'MUH.MAL %20', 'Fiş İptal (bilgi)', 'Gün', 'İade', 'Ek Açık / Fazla', 'Net']];
-    raporVeri.forEach(r => satirlar.push([r.personel, r.kasalar, sayi(r.nakit), sayi(r.kart), sayi(r.adblue),
-      sayi(r.toplam), sayi(r.tekel), sayi(r.gida), sayi(r.icecek), sayi(r.muh), sayi(r.fis), r.gun, sayi(r.iade), sayi(r.manuel), sayi(r.fark + r.manuel)]));
+    const baslik = ['Personel', 'Kasalar'].concat(secili.map(c => c.ad));
+    const satirlar = [baslik];
+    raporVeri.forEach(r => satirlar.push([r.personel, r.kasalar].concat(
+      secili.map(c => c.tam ? r[c.k] : sayi(c.deger(r))))));
     const csv = '\ufeff' + satirlar.map(s => s.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(';')).join('\r\n');
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
     link.download = 'kasiyer_raporu_' + document.getElementById('raporBas').value + '_' +
                     document.getElementById('raporBit').value + '.csv';
     link.click();
+    modalKapat();
   }
 
   // ---- Personel yönetimi ----
