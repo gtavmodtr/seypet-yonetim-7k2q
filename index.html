@@ -520,7 +520,7 @@
   }
 
   function tabloyuCiz(veri) {
-    let gN = 0, gK = 0, gA = 0, gT = 0, gC = 0, gF = 0, gI = 0, gFi = 0, gelen = 0;
+    let gN = 0, gK = 0, gA = 0, gT = 0, gC = 0, gF = 0, gI = 0, gFi = 0, gAc = 0, gFz = 0, gelen = 0;
     govde.innerHTML = '';
 
     KASALAR.forEach(k => {
@@ -537,6 +537,7 @@
       gelen++;
       const h = hesaplar(kayit.data);
       gN += h.net; gK += h.kart; gA += h.adblue; gFi += h.fis; gT += h.toplam; gC += h.cikan; gF += h.fark;
+      if (h.fark < -0.005) gAc += -h.fark; else if (h.fark > 0.005) gFz += h.fark;
       const f = farkHucre(h.fark);
       const iadeTop = (kayit.data.iadeler || []).reduce((t, x) => t + pf(x.fiyat), 0);
       gI += iadeTop;
@@ -567,9 +568,11 @@
     document.getElementById('gCikan').textContent = para.format(gC);
     document.getElementById('gIade').textContent = para.format(gI);
     const gf = farkHucre(gF);
+    // Açık ve fazla toplamları ayrı ayrı gösterilir
     const gfEl = document.getElementById('gFark');
-    gfEl.textContent = gf.metin;
-    gfEl.className = 'fark ' + gf.sinif;
+    gfEl.innerHTML = '<div style="color:var(--danger)">Açık: -' + para.format(gAc) + '</div>' +
+                     '<div style="color:var(--warn)">Fazla: +' + para.format(gFz) + '</div>';
+    gfEl.className = '';
 
     document.getElementById('oToplam').textContent = para.format(gT);
     document.getElementById('oFark').textContent = gf.metin;
