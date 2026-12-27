@@ -302,7 +302,7 @@
 
   <div class="ozet">
     <div><span>Genel Toplam</span><b id="oToplam" class="vurgu">-</b></div>
-    <div><span>Toplam Fark</span><b id="oFark">-</b></div>
+    <div><span>Toplam Açık / Fazla</span><b id="oFark">-</b></div>
     <div><span>Veri Gelen Kasa</span><b id="oKasa">-</b></div>
   </div>
 
@@ -592,7 +592,9 @@
     gfEl.className = '';
 
     document.getElementById('oToplam').textContent = para.format(gT);
-    document.getElementById('oFark').textContent = gf.metin;
+    document.getElementById('oFark').innerHTML =
+      '<div style="color:var(--danger)">Açık: -' + para.format(gAc) + '</div>' +
+      '<div style="color:var(--warn)">Fazla: +' + para.format(gFz) + '</div>';
     document.getElementById('oKasa').textContent = gelen + ' / ' + KASALAR.length;
   }
 
