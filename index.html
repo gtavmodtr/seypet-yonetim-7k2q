@@ -352,7 +352,7 @@
     </div>
     <div class="tablo-kart">
       <table>
-        <thead><tr><th>Ad</th><th>Durum</th><th>İşlem</th></tr></thead>
+        <thead><tr><th>Ad</th><th>Şifre</th><th>Durum</th><th>İşlem</th></tr></thead>
         <tbody id="personelGovde"></tbody>
       </table>
     </div>
@@ -849,16 +849,16 @@
     const kasaId = document.getElementById('pKasa').value;
     const govde = document.getElementById('personelGovde');
     try {
-      const r = await fetch(BULUT_URL + '/rest/v1/personeller?select=id,ad,aktif&kasa_id=eq.' + kasaId + '&order=ad.asc',
+      const r = await fetch(BULUT_URL + '/rest/v1/personeller?select=id,ad,aktif,sifre_acik&kasa_id=eq.' + kasaId + '&order=ad.asc',
         { cache: 'no-store', headers: { apikey: BULUT_ANAHTAR, Authorization: 'Bearer ' + BULUT_ANAHTAR } });
       if (!r.ok) { uyari('Liste alınamadı (' + r.status + ')'); return; }
       pListe = await r.json();
       if (pListe.length === 0) {
-        govde.innerHTML = '<tr class="bos"><td colspan="3">Bu kasaya personel eklenmemiş.</td></tr>';
+        govde.innerHTML = '<tr class="bos"><td colspan="4">Bu kasaya personel eklenmemiş.</td></tr>';
         return;
       }
       govde.innerHTML = pListe.map((p, i) =>
-        `<tr><td>${kacis(p.ad)}</td><td>${p.aktif ? 'Aktif' : 'Pasif'}</td>` +
+        `<tr><td>${kacis(p.ad)}</td><td>${p.sifre_acik ? kacis(p.sifre_acik) : '<i style="color:var(--muted)">girilmemiş</i>'}</td><td>${p.aktif ? 'Aktif' : 'Pasif'}</td>` +
         `<td class="islem"><button class="secondary kucuk" onclick="personelDuzenle(${i})">Düzenle</button>` +
         `<button class="secondary kucuk" onclick="personelDurumDegistir(${i})">${p.aktif ? 'Pasif yap' : 'Aktif yap'}</button>` +
         `<button class="danger kucuk" onclick="personelSil(${i})">Sil</button></td></tr>`).join('');
@@ -871,7 +871,7 @@
     const p = pListe[i];
     duzenlenenPersonel = p.id;
     document.getElementById('pAd').value = p.ad;
-    document.getElementById('pSifre').value = '';
+    document.getElementById('pSifre').value = p.sifre_acik || '';
     document.getElementById('pSifre').placeholder = 'Boş bırakılırsa şifre değişmez';
     document.getElementById('pKaydetBtn').textContent = 'Güncelle';
   }
@@ -895,14 +895,14 @@
       let r;
       if (duzenlenenPersonel) {
         const govde = { ad: ad };
-        if (sifre) govde.sifre_hash = await sifreHash(sifre);
+        if (sifre) { govde.sifre_hash = await sifreHash(sifre); govde.sifre_acik = sifre; }
         r = await fetch(BULUT_URL + '/rest/v1/personeller?id=eq.' + duzenlenenPersonel,
           { method: 'PATCH', headers: basliklar, body: JSON.stringify(govde) });
       } else {
         if (!sifre) { uyari('Personel şifresi girin.'); return; }
         r = await fetch(BULUT_URL + '/rest/v1/personeller',
           { method: 'POST', headers: basliklar,
-            body: JSON.stringify({ kasa_id: kasaId, ad: ad, sifre_hash: await sifreHash(sifre), aktif: true }) });
+            body: JSON.stringify({ kasa_id: kasaId, ad: ad, sifre_hash: await sifreHash(sifre), sifre_acik: sifre, aktif: true }) });
       }
       if (!r.ok) { uyari('Kaydedilemedi (' + r.status + ')'); return; }
       personelFormTemizle();
