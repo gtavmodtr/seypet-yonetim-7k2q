@@ -268,7 +268,7 @@
   </div>
 
   <section class="kart" style="margin-top:14px">
-    <h2 style="margin-top:0">Tüm personel · dönem toplamı</h2>
+    <h2 style="margin-top:0">Tüm personel · dönem toplamı<button onclick="ozetExcelIndir()" style="background:#ff7a1a;color:#000;font-weight:800;border:0;border-radius:8px;padding:7px 14px;cursor:pointer;margin-left:14px;vertical-align:middle">Excel indir</button></h2>
       <div style="overflow-x:auto">
         <table>
           <thead>
@@ -278,7 +278,6 @@
           <tfoot><tr id="ozetToplam"></tr></tfoot>
         </table>
       </div>
-      <div style="margin-top:10px"><button onclick="ozetExcelIndir()" style="background:#ff7a1a;color:#000;font-weight:800;border:0;border-radius:8px;padding:9px 16px;cursor:pointer">Excel indir (renkli tablo)</button></div>
       <p class="kucuk-ipucu" style="margin-top:8px">Satıra tıklayınca soldaki form o personele geçer.</p>
   </section>
 
@@ -303,6 +302,15 @@
     { id: 'orensehir', ad: 'Örenşehir' }, { id: 'uckuyu', ad: 'Üçkuyu' }
   ];
   const KASA_AD = Object.fromEntries(KASALAR.map(k => [k.id, k.ad]));
+  // Şube renkleri: yönetici panelindeki kasa renkleriyle aynı
+  const KASA_RENK = { elbasi: '#ff7a1a', gomec: '#2dd4bf', bogazkopru: '#38bdf8', ormankoy: '#4ade80',
+    beydegirmeni: '#c084fc', himmetdede: '#f472b6', orensehir: '#facc15', uckuyu: '#f87171' };
+  // Özet tablosu ve Excel: önce şube sırasına (kasa listesi), sonra isme göre
+  function ozetSirali() {
+    const sira = Object.fromEntries(KASALAR.map((k, i) => [k.id, i]));
+    return [...PERSONEL].sort((a, b) =>
+      (sira[a.kasa_id] ?? 99) - (sira[b.kasa_id] ?? 99) || a.ad.localeCompare(b.ad, 'tr'));
+  }
 
   // Bulut erişilemezse gösterilen örnek veri
   const ORNEK = [
@@ -520,13 +528,14 @@
 
   function ozetYaz() {
     const T = { maas: 0, banka: 0, elden: 0, avans: 0, dev: 0, acik: 0 };
-    $('ozetGovde').innerHTML = PERSONEL.map(p => {
+    $('ozetGovde').innerHTML = ozetSirali().map(p => {
       const h = hesapla(p);
       const bankaNet = p.banka - p.avans;
       T.maas += p.maas; T.banka += bankaNet; T.elden += h.eldenNet;
       T.avans += p.avans; T.dev += h.devamsizTutar; T.acik += h.acikToplam;
+      const renk = KASA_RENK[p.kasa_id] || '#e2e8f0';
       return `<tr class="sec ${secili && p.id === secili.id ? 'aktif' : ''}" data-id="${p.id}">
-        <td>${p.ad}</td><td>${p.sube}</td><td>${sayi(p.maas)}</td><td>${sayi(bankaNet)}</td>
+        <td style="color:${renk};font-weight:700">${p.ad}</td><td style="color:${renk};font-weight:700">${p.sube}</td><td>${sayi(p.maas)}</td><td>${sayi(bankaNet)}</td>
         <td>${sayi(h.eldenNet)}</td><td>${sayi(p.avans)}</td><td class="d-neg">${sayi(h.devamsizTutar)}</td>
         <td class="d-neg">${sayi(h.acikToplam)}</td></tr>`;
     }).join('');
@@ -563,9 +572,9 @@
       { ad: 'Devamsızlık Tutarı', w: 22, renk: 'FF9A4D', tur: 'tutar', k: 'dev' },
       { ad: 'Toplam Açık', w: 20, renk: 'FF4D4D', tur: 'tutar', k: 'acik' }
     ];
-    const satirVeri = PERSONEL.map(p => {
+    const satirVeri = ozetSirali().map(p => {
       const h = hesapla(p);
-      return { ad: p.ad, sube: p.sube, maas: p.maas, bankaNet: p.banka - p.avans, elden: h.eldenNet,
+      return { ad: p.ad, sube: p.sube, kasa_id: p.kasa_id, maas: p.maas, bankaNet: p.banka - p.avans, elden: h.eldenNet,
                avans: p.avans, dev: h.devamsizTutar, acik: h.acikToplam };
     });
 
@@ -617,7 +626,8 @@
         const cell = row.getCell(idx + 1);
         cell.value = v[x.k];
         if (x.tur === 'tutar') { toplam[x.k] += Number(v[x.k]) || 0; cell.numFmt = tutarFormat; }
-        cell.font = { bold: idx === 0, size: 11, color: { argb: hex(x.renk) } };
+        const subeRenk = (x.k === 'ad' || x.k === 'sube') && KASA_RENK[v.kasa_id];
+        cell.font = { bold: idx === 0 || !!subeRenk, size: 11, color: { argb: subeRenk ? hex(KASA_RENK[v.kasa_id].slice(1).toUpperCase()) : hex(x.renk) } };
         cell.fill = zemin(arka);
         cell.alignment = { vertical: 'middle', horizontal: x.tur === 'tutar' ? 'right' : 'left', indent: x.tur === 'metin' ? 1 : 0 };
         cell.border = kutu;
