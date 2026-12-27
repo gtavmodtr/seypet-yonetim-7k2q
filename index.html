@@ -841,21 +841,21 @@
     }
   }
 
-  // Excel çıktısında hangi sütunların olacağını seçmek için kullanılan sütun listesi
+  // Excel çıktısında hangi sütunların olacağını seçmek için kullanılan sütun listesi (renkler panelle aynı)
   const RAPOR_SUTUNLARI = [
-    { k: 'nakit', ad: 'Nakit (AdBlue düşülmüş)', deger: r => r.nakit },
-    { k: 'kart', ad: 'Kredi Kartı', deger: r => r.kart },
-    { k: 'adblue', ad: 'AdBlue (bilgi, toplama dahil değil)', deger: r => r.adblue },
-    { k: 'toplam', ad: 'Toplam', deger: r => r.toplam },
-    { k: 'tekel', ad: 'TEKEL %0', deger: r => r.tekel },
-    { k: 'gida', ad: 'GIDA %1', deger: r => r.gida },
-    { k: 'icecek', ad: 'İÇECEK %10', deger: r => r.icecek },
-    { k: 'muh', ad: 'MUH.MAL %20', deger: r => r.muh },
-    { k: 'fis', ad: 'Fiş İptal (bilgi)', deger: r => r.fis },
-    { k: 'gun', ad: 'Gün', deger: r => r.gun, tam: true },
-    { k: 'iade', ad: 'İade', deger: r => r.iade },
-    { k: 'manuel', ad: 'Ek Açık / Fazla', deger: r => r.manuel },
-    { k: 'net', ad: 'Net', deger: r => r.fark + r.manuel }
+    { k: 'nakit', ad: 'Nakit (AdBlue düşülmüş)', deger: r => r.nakit, renk: '4ADE80' },
+    { k: 'kart', ad: 'Kredi Kartı', deger: r => r.kart, renk: '60A5FA' },
+    { k: 'adblue', ad: 'AdBlue (bilgi, toplama dahil değil)', deger: r => r.adblue, renk: 'FACC15' },
+    { k: 'toplam', ad: 'Toplam', deger: r => r.toplam, renk: '67E8F9' },
+    { k: 'tekel', ad: 'TEKEL %0', deger: r => r.tekel, renk: '5EEAD4' },
+    { k: 'gida', ad: 'GIDA %1', deger: r => r.gida, renk: 'FACC15' },
+    { k: 'icecek', ad: 'İÇECEK %10', deger: r => r.icecek, renk: '60A5FA' },
+    { k: 'muh', ad: 'MUH.MAL %20', deger: r => r.muh, renk: 'C084FC' },
+    { k: 'fis', ad: 'Fiş İptal (bilgi)', deger: r => r.fis, renk: 'F472B6' },
+    { k: 'gun', ad: 'Gün', deger: r => r.gun, renk: 'E2E8F0', tam: true },
+    { k: 'iade', ad: 'İade', deger: r => r.iade, renk: 'C4B5FD' },
+    { k: 'manuel', ad: 'Ek Açık / Fazla', deger: r => r.manuel, renk: 'FBBF24' },
+    { k: 'net', ad: 'Net', deger: r => r.fark + r.manuel, renk: 'E2E8F0', net: true }
   ];
 
   function raporCsv() {
@@ -883,20 +883,130 @@
     document.querySelectorAll('.csvSec').forEach(c => c.checked = durum);
   }
 
-  function raporCsvIndir() {
+  // ExcelJS kütüphanesini yalnızca Excel indirirken yükler
+  function excelJsYukle() {
+    return new Promise((coz, reddet) => {
+      if (window.ExcelJS) return coz(window.ExcelJS);
+      const sc = document.createElement('script');
+      sc.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+      sc.onload = () => coz(window.ExcelJS);
+      sc.onerror = () => reddet(new Error('exceljs yüklenemedi'));
+      document.head.appendChild(sc);
+    });
+  }
+
+  async function raporCsvIndir() {
     if (!raporVeri) { uyari('Önce raporu getirin.'); return; }
     const secili = RAPOR_SUTUNLARI.filter(c => document.querySelector('.csvSec[value="' + c.k + '"]').checked);
     if (secili.length === 0) { uyari('En az bir sütun seçin.'); return; }
-    const sayi = v => Number(v).toFixed(2).replace('.', ',');
-    const baslik = ['Personel', 'Kasalar'].concat(secili.map(c => c.ad));
-    const satirlar = [baslik];
-    raporVeri.forEach(r => satirlar.push([r.personel, r.kasalar].concat(
-      secili.map(c => c.tam ? r[c.k] : sayi(c.deger(r))))));
-    const csv = '\ufeff' + satirlar.map(s => s.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(';')).join('\r\n');
+    let ExcelJS;
+    try { ExcelJS = await excelJsYukle(); }
+    catch (e) { uyari('Excel kütüphanesi yüklenemedi. İnternet bağlantısını kontrol edin.'); return; }
+
+    const bas = document.getElementById('raporBas').value;
+    const bit = document.getElementById('raporBit').value;
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Seypet Yönetici';
+    const ws = wb.addWorksheet('Kasiyer Raporu', { views: [{ state: 'frozen', ySplit: 3 }] });
+    const sutunlar = [
+      { ad: 'Personel', w: 24, renk: 'C084FC' },
+      { ad: 'Kasalar', w: 22, renk: '9FC7D6' }
+    ].concat(secili.map(c => ({ ad: c.ad, w: c.tam ? 9 : 20, renk: c.renk, c })));
+    ws.columns = sutunlar.map(x => ({ width: x.w }));
+    const son = sutunlar.length;
+    const hex = h => 'FF' + h;
+    const zemin = h => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: hex(h) } });
+    const kenar = { style: 'thin', color: { argb: 'FF173A4F' } };
+
+    // Başlık satırı
+    ws.mergeCells(1, 1, 1, son);
+    const baslik = ws.getCell(1, 1);
+    baslik.value = 'SEYPET — KASİYER BAZLI SATIŞ RAPORU';
+    baslik.font = { bold: true, size: 15, color: { argb: 'FFFF7A1A' } };
+    baslik.fill = zemin('030910');
+    baslik.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+    ws.getRow(1).height = 30;
+
+    ws.mergeCells(2, 1, 2, son);
+    const donem = ws.getCell(2, 1);
+    donem.value = 'Dönem: ' + bas + ' - ' + bit + '    ·    Oluşturulma: ' + new Date().toLocaleString('tr-TR');
+    donem.font = { size: 10, color: { argb: 'FF9FC7D6' } };
+    donem.fill = zemin('030910');
+    donem.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+    ws.getRow(2).height = 20;
+
+    // Sütun başlıkları
+    const hb = ws.getRow(3);
+    sutunlar.forEach((x, idx) => {
+      const cell = hb.getCell(idx + 1);
+      cell.value = x.ad;
+      cell.font = { bold: true, size: 10, color: { argb: hex(x.renk) } };
+      cell.fill = zemin('0B1C28');
+      cell.alignment = { vertical: 'middle', horizontal: idx < 2 ? 'left' : 'right', wrapText: true };
+      cell.border = { bottom: { style: 'medium', color: { argb: 'FFFF7A1A' } } };
+    });
+    hb.height = 34;
+
+    // Veri satırları
+    const sayiFormat = '#,##0.00 "TL"';
+    const netFormat = '+#,##0.00 "TL";-#,##0.00 "TL";0,00 "TL"';
+    const toplamlar = secili.map(() => 0);
+    let satirNo = 4;
+    raporVeri.forEach((r, n) => {
+      const row = ws.getRow(satirNo);
+      const arka = n % 2 === 0 ? '0B1C28' : '10283A';
+      row.getCell(1).value = r.personel;
+      row.getCell(2).value = r.kasalar;
+      sutunlar.slice(0, 2).forEach((x, idx) => {
+        const cell = row.getCell(idx + 1);
+        cell.font = { bold: idx === 0, size: 10, color: { argb: hex(x.renk) } };
+        cell.alignment = { vertical: 'middle', horizontal: 'left' };
+      });
+      secili.forEach((c, idx) => {
+        const deger = Number(c.deger(r)) || 0;
+        toplamlar[idx] += deger;
+        const cell = row.getCell(idx + 3);
+        cell.value = deger;
+        cell.numFmt = c.tam ? '0' : (c.net ? netFormat : sayiFormat);
+        let renk = c.renk;
+        if (c.net) renk = deger > 0.005 ? 'FBBF24' : deger < -0.005 ? 'FF4D4D' : '3DDC97';
+        cell.font = { bold: !!c.net, size: 10, color: { argb: hex(renk) } };
+        cell.alignment = { vertical: 'middle', horizontal: 'right' };
+      });
+      for (let k = 1; k <= son; k++) {
+        const cell = row.getCell(k);
+        cell.fill = zemin(arka);
+        cell.border = { bottom: kenar };
+      }
+      row.height = 22;
+      satirNo++;
+    });
+
+    // Genel toplam satırı (alt bilgi)
+    const tr = ws.getRow(satirNo);
+    tr.getCell(1).value = 'Genel Toplam';
+    tr.getCell(2).value = '';
+    secili.forEach((c, idx) => {
+      const cell = tr.getCell(idx + 3);
+      cell.value = toplamlar[idx];
+      cell.numFmt = c.tam ? '0' : (c.net ? netFormat : sayiFormat);
+      let renk = c.renk;
+      if (c.net) renk = toplamlar[idx] > 0.005 ? 'FBBF24' : toplamlar[idx] < -0.005 ? 'FF4D4D' : '3DDC97';
+      cell.font = { bold: true, size: 11, color: { argb: hex(renk) } };
+      cell.alignment = { vertical: 'middle', horizontal: 'right' };
+    });
+    for (let k = 1; k <= son; k++) {
+      const cell = tr.getCell(k);
+      cell.fill = zemin('10283A');
+      cell.border = { top: { style: 'medium', color: { argb: 'FFFF7A1A' } } };
+      if (k <= 2) cell.font = { bold: true, size: 11, color: { argb: 'FFC084FC' } };
+    }
+    tr.height = 26;
+
+    const buf = await wb.xlsx.writeBuffer();
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
-    link.download = 'kasiyer_raporu_' + document.getElementById('raporBas').value + '_' +
-                    document.getElementById('raporBit').value + '.csv';
+    link.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    link.download = 'kasiyer_raporu_' + bas + '_' + bit + '.xlsx';
     link.click();
     modalKapat();
   }
