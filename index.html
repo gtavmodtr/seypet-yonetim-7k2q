@@ -123,6 +123,9 @@
   button.secondary { color: var(--text); }
   .rapor { margin-top: 28px; }
   .rapor h2 { font-size: 1.1rem; color: var(--accent); text-transform: uppercase; letter-spacing: 0.04em; margin: 0 0 10px; }
+  .perf-ust input[type="month"], .perf-ust input[type="number"] { font: inherit; color: var(--text); background: var(--card-2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
+  .perf-rozet { display: inline-block; padding: 2px 10px; border-radius: 999px; background: rgba(61,220,151,0.15); color: var(--ok); font-weight: 800; font-size: 0.78rem; }
+  .perf-not { color: var(--warn); font-size: 0.82rem; }
   .rapor-ust { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 12px; }
   .rapor-ust label { color: var(--muted); font-size: 0.85rem; display: flex; gap: 6px; align-items: center; }
   .rapor-ust input[type="date"] { font: inherit; color: var(--text); background: var(--card-2); border: 1px solid var(--border); border-radius: 6px; padding: 6px 8px; }
@@ -357,6 +360,24 @@
       </table>
     </div>
     <div style="margin:12px 0 0"><button class="secondary" onclick="acikTxtIndir()">Tüm kasiyerlerin açık / fazla raporunu TXT indir</button></div>
+  </section>
+
+  <section class="rapor">
+    <h2>Performans · Aylık Fiş İptal ve Açık / Fazla</h2>
+    <div class="rapor-ust perf-ust">
+      <label>Ay <input type="month" id="perfAy"></label>
+      <label>Fiş iptal eşiği (%) <input type="number" id="perfEsik" step="0.01" min="0" placeholder="boşsa aylık genel oran"></label>
+      <button onclick="performansGetir()">Hesapla</button>
+    </div>
+    <p class="perf-not">Fiş iptal oranı = fiş iptal tutarı ÷ toplam satış. "Uygun" olan personel, oranı eşiğin altında olan ve açık vermeyen kişidir. Eşik boşsa ayın genel oranı kullanılır. Stok sayımı verisi bu tabloda henüz yer almıyor.</p>
+    <div class="tablo-kart">
+      <table id="perfTablo">
+        <thead>
+          <tr><th>Personel</th><th>Kasalar</th><th>Gün</th><th>Toplam Satış</th><th>Fiş İptal (bilgi)</th><th>Fiş İptal Oranı</th><th>Açık / Fazla Net</th><th>Durum</th></tr>
+        </thead>
+        <tbody id="perfGovde"><tr class="bos"><td colspan="8">Ay seçip Hesapla'ya basın</td></tr></tbody>
+      </table>
+    </div>
   </section>
 
 </div>
@@ -1392,6 +1413,54 @@
       raporGetir();
     } catch (e) {
       uyari('Bağlantı hatası, kaydedilemedi.');
+    }
+  }
+
+  // ---- Performans (aylık fiş iptal oranı ve açık / fazla) ----
+  async function performansGetir() {
+    const ayGirdi = document.getElementById('perfAy');
+    if (!ayGirdi.value) { const b = new Date(); ayGirdi.value = b.getFullYear() + '-' + String(b.getMonth() + 1).padStart(2, '0'); }
+    const [yil, ay] = ayGirdi.value.split('-').map(Number);
+    const son = new Date(yil, ay, 0).getDate();
+    const bas = ayGirdi.value + '-01', bit = ayGirdi.value + '-' + String(son).padStart(2, '0');
+    const hdr = { apikey: BULUT_ANAHTAR, Authorization: 'Bearer ' + BULUT_ANAHTAR };
+    try {
+      const [r, ra] = await Promise.all([
+        fetch(BULUT_URL + '/rest/v1/kayitlar?select=tarih,kasa_id,kasa_adi,personel,veri&and=(tarih.gte.' + bas + ',tarih.lte.' + bit + ')&order=tarih.asc', { cache: 'no-store', headers: hdr }),
+        fetch(BULUT_URL + '/rest/v1/acik_kayitlari?select=id,personel,tutar,tarih,aciklama&and=(tarih.gte.' + bas + ',tarih.lte.' + bit + ')&order=tarih.asc', { cache: 'no-store', headers: hdr })
+      ]);
+      if (!r.ok || !ra.ok) { uyari('Performans verisi alınamadı.'); return; }
+      const gruplar = raporHesapla(await r.json(), await ra.json());
+      const genelFis = gruplar.reduce((t, g) => t + g.fis, 0);
+      const genelToplam = gruplar.reduce((t, g) => t + g.toplam, 0);
+      const genelOran = genelToplam > 0 ? genelFis / genelToplam * 100 : 0;
+      const esikTxt = document.getElementById('perfEsik').value.trim().replace(',', '.');
+      const esik = (esikTxt !== '' && !isNaN(Number(esikTxt))) ? Number(esikTxt) : genelOran;
+      const ozet = gruplar.map(g => {
+        const oran = g.toplam > 0 ? g.fis / g.toplam * 100 : null;
+        const net = g.fark + g.manuel;
+        const notlar = [];
+        if (oran === null) notlar.push('Satış yok');
+        else if (oran > esik + 0.0001) notlar.push('Fiş iptal oranı eşiğin üzerinde');
+        if (net < -0.005) notlar.push('Açık var');
+        const uygun = oran !== null && oran <= esik + 0.0001 && net >= -0.005;
+        return { g, oran, net, uygun, notlar };
+      });
+      const govde = document.getElementById('perfGovde');
+      govde.innerHTML = ozet.length ? '' : '<tr class="bos"><td colspan="8">Bu ayda veri yok</td></tr>';
+      ozet.forEach(o => {
+        const tr = document.createElement('tr');
+        const farkRenk = o.net < -0.005 ? 'var(--danger)' : (o.net > 0.005 ? 'var(--ok)' : 'inherit');
+        tr.innerHTML = `
+          <td>${kacis(o.g.personel)}</td><td>${kacis(o.g.kasalar)}</td><td>${o.g.gun}</td>
+          <td>${para.format(o.g.toplam)}</td><td>${para.format(o.g.fis)}</td>
+          <td>${o.oran === null ? '-' : '%' + o.oran.toFixed(2).replace('.', ',')}</td>
+          <td style="color:${farkRenk}">${para.format(o.net)}</td>
+          <td>${o.uygun ? '<span class="perf-rozet">Uygun</span>' : kacis(o.notlar.join(' · '))}</td>`;
+        govde.appendChild(tr);
+      });
+    } catch (e) {
+      uyari('Bağlantı hatası, performans hesaplanamadı.');
     }
   }
 
