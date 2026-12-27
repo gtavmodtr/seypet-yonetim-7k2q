@@ -554,12 +554,113 @@
     });
   }
 
+  // ---- Excel dosyası: bağımlılıksız .xlsx üretici (renk, kutu, TL biçimi) ----
+  const XML_KACIS = s => String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&apos;' }[c]));
+  const SUTUN_ADI = i => { let s = '', n = i + 1; while (n > 0) { const m = (n - 1) % 26; s = String.fromCharCode(65 + m) + s; n = Math.floor((n - 1) / 26); } return s; };
+  const CRC_TABLO = (() => { const t = new Uint32Array(256); for (let n = 0; n < 256; n++) { let c = n; for (let k = 0; k < 8; k++) c = (c & 1) ? (0xEDB88320 ^ (c >>> 1)) : (c >>> 1); t[n] = c >>> 0; } return t; })();
+  const crc32 = bayt => { let c = 0xFFFFFFFF; for (let i = 0; i < bayt.length; i++) c = CRC_TABLO[(c ^ bayt[i]) & 0xFF] ^ (c >>> 8); return (c ^ 0xFFFFFFFF) >>> 0; };
+
+  // dosyalar: [{ad, veri: Uint8Array}] → sıkıştırmasız (STORE) zip; dizin girdisi yok
+  function zipOlustur(dosyalar) {
+    const kodlayici = new TextEncoder();
+    const simdi = new Date();
+    const saat = (simdi.getHours() << 11) | (simdi.getMinutes() << 5) | Math.floor(simdi.getSeconds() / 2);
+    const tarih = ((simdi.getFullYear() - 1980) << 9) | ((simdi.getMonth() + 1) << 5) | simdi.getDate();
+    const yerelParcalar = [], merkez = [];
+    let ofset = 0;
+    dosyalar.forEach(d => {
+      const ad = kodlayici.encode(d.ad), veri = d.veri, crc = crc32(veri);
+      const y = new DataView(new ArrayBuffer(30));
+      y.setUint32(0, 0x04034b50, true); y.setUint16(4, 20, true); y.setUint16(6, 0x0800, true); y.setUint16(8, 0, true);
+      y.setUint16(10, saat, true); y.setUint16(12, tarih, true); y.setUint32(14, crc, true);
+      y.setUint32(18, veri.length, true); y.setUint32(22, veri.length, true); y.setUint16(26, ad.length, true); y.setUint16(28, 0, true);
+      yerelParcalar.push(new Uint8Array(y.buffer), ad, veri);
+      const m = new DataView(new ArrayBuffer(46));
+      m.setUint32(0, 0x02014b50, true); m.setUint16(4, 20, true); m.setUint16(6, 20, true); m.setUint16(8, 0x0800, true);
+      m.setUint16(10, 0, true); m.setUint16(12, saat, true); m.setUint16(14, tarih, true); m.setUint32(16, crc, true);
+      m.setUint32(20, veri.length, true); m.setUint32(24, veri.length, true); m.setUint16(28, ad.length, true);
+      m.setUint16(30, 0, true); m.setUint16(32, 0, true); m.setUint16(34, 0, true); m.setUint16(36, 0, true);
+      m.setUint32(38, 0, true); m.setUint32(42, ofset, true);
+      merkez.push(new Uint8Array(m.buffer), ad);
+      ofset += 30 + ad.length + veri.length;
+    });
+    const merkezBoyut = merkez.reduce((t, p) => t + p.length, 0);
+    const son = new DataView(new ArrayBuffer(22));
+    son.setUint32(0, 0x06054b50, true); son.setUint16(8, dosyalar.length, true); son.setUint16(10, dosyalar.length, true);
+    son.setUint32(12, merkezBoyut, true); son.setUint32(16, ofset, true);
+    const hepsi = [...yerelParcalar, ...merkez, new Uint8Array(son.buffer)];
+    const toplam = hepsi.reduce((t, p) => t + p.length, 0);
+    const cikti = new Uint8Array(toplam);
+    let p = 0;
+    hepsi.forEach(x => { cikti.set(x, p); p += x.length; });
+    return cikti;
+  }
+
+  // satirlar: [{ht, hucreler: [{v, s} | null]}]; birlesik: ['A1:H1', ...]
+  function xlsxOlustur(sayfaAdi, satirlar, sutunGenislik, birlesik, donSatir) {
+    const kayitDeposu = () => ({ map: new Map(), list: [] });
+    const kayit = (dep, nesne) => { const k = JSON.stringify(nesne); if (!dep.map.has(k)) { dep.map.set(k, dep.list.length); dep.list.push(nesne); } return dep.map.get(k); };
+    const FONT = kayitDeposu(), DOLGU = kayitDeposu(), KENAR = kayitDeposu(), FORMAT = kayitDeposu(), XF = kayitDeposu();
+    kayit(DOLGU, 'none'); kayit(DOLGU, 'gray125');
+    kayit(KENAR, { l: null, r: null, t: null, b: null });
+    const argb = h => 'FF' + String(h || '000000').toUpperCase();
+    const stilKaydet = (s0) => {
+      const s = s0 || {};
+      const fontId = kayit(FONT, { b: !!s.bold, sz: s.size || 11, c: argb(s.color) });
+      const dolguId = s.fill ? kayit(DOLGU, argb(s.fill)) : 0;
+      const kenar = s.border ? { l: s.border.l || null, r: s.border.r || null, t: s.border.t || null, b: s.border.b || null } : { l: null, r: null, t: null, b: null };
+      const kenarId = kayit(KENAR, kenar);
+      const nfId = s.nf ? 164 + kayit(FORMAT, s.nf) : 0;
+      return kayit(XF, { n: nfId, f: fontId, d: dolguId, k: kenarId, h: s.h || 'left', v: s.v || 'center', i: s.indent || 0 });
+    };
+    const satirXml = satirlar.map((satir, r) => {
+      const hucre = (satir.hucreler || []).map((h, c) => {
+        if (!h) return '';
+        const ref = SUTUN_ADI(c) + (r + 1);
+        const stil = stilKaydet(h.s);
+        const v = h.v;
+        if (v === null || v === undefined || v === '') return `<c r="${ref}" s="${stil}"/>`;
+        if (typeof v === 'number' && isFinite(v)) return `<c r="${ref}" s="${stil}"><v>${v}</v></c>`;
+        return `<c r="${ref}" s="${stil}" t="inlineStr"><is><t xml:space="preserve">${XML_KACIS(v)}</t></is></c>`;
+      }).join('');
+      return `<row r="${r + 1}" ht="${satir.ht || 15}" customHeight="1">${hucre}</row>`;
+    }).join('');
+    const kolonlar = '<cols>' + sutunGenislik.map((w, i) => `<col min="${i + 1}" max="${i + 1}" width="${w}" customWidth="1"/>`).join('') + '</cols>';
+    const gorunum = donSatir ? `<sheetViews><sheetView workbookViewId="0"><pane ySplit="${donSatir}" topLeftCell="A${donSatir + 1}" activePane="bottomLeft" state="frozen"/><selection pane="bottomLeft" activeCell="A${donSatir + 1}" sqref="A${donSatir + 1}"/></sheetView></sheetViews>` : '<sheetViews><sheetView workbookViewId="0"/></sheetViews>';
+    const birlesikXml = birlesik.length ? `<mergeCells count="${birlesik.length}">${birlesik.map(b => `<mergeCell ref="${b}"/>`).join('')}</mergeCells>` : '';
+    const sayfa = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<worksheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships">${gorunum}${kolonlar}<sheetData>${satirXml}</sheetData>${birlesikXml}</worksheet>`;
+
+    const kenarXml = k => {
+      const parca = (ad, x) => x ? `<${ad} style="${x.s}"><color rgb="${argb(x.c)}"/></${ad}>` : `<${ad}/>`;
+      return `<border>${parca('left', k.l)}${parca('right', k.r)}${parca('top', k.t)}${parca('bottom', k.b)}<diagonal/></border>`;
+    };
+    const stilXml = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<styleSheet xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main">` +
+      `<numFmts count="${FORMAT.list.length}">${FORMAT.list.map((f, i) => `<numFmt numFmtId="${164 + i}" formatCode="${XML_KACIS(f)}"/>`).join('')}</numFmts>` +
+      `<fonts count="${FONT.list.length}">${FONT.list.map(f => `<font>${f.b ? '<b/>' : ''}<sz val="${f.sz}"/><color rgb="${f.c}"/><name val="Calibri"/><family val="2"/></font>`).join('')}</fonts>` +
+      `<fills count="${DOLGU.list.length}">${DOLGU.list.map((d, i) => i === 0 ? '<fill><patternFill patternType="none"/></fill>' : i === 1 ? '<fill><patternFill patternType="gray125"/></fill>' : `<fill><patternFill patternType="solid"><fgColor rgb="${d}"/><bgColor indexed="64"/></patternFill></fill>`).join('')}</fills>` +
+      `<borders count="${KENAR.list.length}">${KENAR.list.map(kenarXml).join('')}</borders>` +
+      `<cellStyleXfs count="1"><xf numFmtId="0" fontId="0" fillId="0" borderId="0"/></cellStyleXfs>` +
+      `<cellXfs count="${XF.list.length}">${XF.list.map(x => `<xf numFmtId="${x.n}" fontId="${x.f}" fillId="${x.d}" borderId="${x.k}" xfId="0" applyNumberFormat="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment horizontal="${x.h}" vertical="${x.v}"${x.i ? ` indent="${x.i}"` : ''}/></xf>`).join('')}</cellXfs>` +
+      `<cellStyles count="1"><cellStyle name="Normal" xfId="0" builtinId="0"/></cellStyles></styleSheet>`;
+
+    const kodlayici = new TextEncoder();
+    const icerik = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Types xmlns="http://schemas.openxmlformats.org/package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/><Override PartName="/xl/workbook.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.sheet.main+xml"/><Override PartName="/xl/worksheets/sheet1.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.worksheet+xml"/><Override PartName="/xl/styles.xml" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.styles+xml"/></Types>`;
+    const kokRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/officeDocument" Target="xl/workbook.xml"/></Relationships>`;
+    const calismaKitabi = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<workbook xmlns="http://schemas.openxmlformats.org/spreadsheetml/2006/main" xmlns:r="http://schemas.openxmlformats.org/officeDocument/2006/relationships"><bookViews><workbookView/></bookViews><sheets><sheet name="${XML_KACIS(sayfaAdi)}" sheetId="1" r:id="rId1"/></sheets></workbook>`;
+    const kitapRels = `<?xml version="1.0" encoding="UTF-8" standalone="yes"?>\n<Relationships xmlns="http://schemas.openxmlformats.org/package/2006/relationships"><Relationship Id="rId1" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/worksheet" Target="worksheets/sheet1.xml"/><Relationship Id="rId2" Type="http://schemas.openxmlformats.org/officeDocument/2006/relationships/styles" Target="styles.xml"/></Relationships>`;
+
+    return zipOlustur([
+      { ad: '[Content_Types].xml', veri: kodlayici.encode(icerik) },
+      { ad: '_rels/.rels', veri: kodlayici.encode(kokRels) },
+      { ad: 'xl/workbook.xml', veri: kodlayici.encode(calismaKitabi) },
+      { ad: 'xl/_rels/workbook.xml.rels', veri: kodlayici.encode(kitapRels) },
+      { ad: 'xl/styles.xml', veri: kodlayici.encode(stilXml) },
+      { ad: 'xl/worksheets/sheet1.xml', veri: kodlayici.encode(sayfa) }
+    ]);
+  }
+
   async function ozetExcelIndir() {
     if (!PERSONEL || PERSONEL.length === 0) { bilgiGoster('Önce personel verisi yüklenmeli.'); return; }
-    let ExcelJS;
-    try { ExcelJS = await excelJsYukle(); }
-    catch (e) { bilgiGoster('Excel kütüphanesi yüklenemedi. İnternet bağlantısını kontrol edin.'); return; }
-
     const donem = $('donem').value;
     const sutunlar = [
       { ad: 'Personel', w: 26, renk: 'C084FC', tur: 'metin', k: 'ad' },
@@ -576,82 +677,47 @@
       return { ad: p.ad, sube: p.sube, kasa_id: p.kasa_id, maas: p.maas, bankaNet: p.banka - p.avans, elden: h.eldenNet,
                avans: p.avans, dev: h.devamsizTutar, acik: h.acikToplam };
     });
-
-    const wb = new ExcelJS.Workbook();
-    wb.creator = 'Seypet Personel Maaş';
-    const ws = wb.addWorksheet('Personel Maaş Özeti', { views: [{ state: 'frozen', ySplit: 3 }] });
-    ws.columns = sutunlar.map(x => ({ width: x.w }));
-    const son = sutunlar.length;
-    const hex = h => 'FF' + h;
-    const zemin = h => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: hex(h) } });
-    const kutu = { top: { style: 'thin', color: { argb: 'FF173A4F' } }, bottom: { style: 'thin', color: { argb: 'FF173A4F' } },
-                   left: { style: 'thin', color: { argb: 'FF173A4F' } }, right: { style: 'thin', color: { argb: 'FF173A4F' } } };
     const tutarFormat = '#,##0.00 "TL";-#,##0.00 "TL";0,00 "TL"';
-
-    ws.mergeCells(1, 1, 1, son);
-    const baslik = ws.getCell(1, 1);
-    baslik.value = 'SEYPET — PERSONEL MAAŞ ÖZETİ';
-    baslik.font = { bold: true, size: 15, color: { argb: 'FFFF7A1A' } };
-    baslik.fill = zemin('030910');
-    baslik.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
-    ws.getRow(1).height = 30;
-
-    ws.mergeCells(2, 1, 2, son);
-    const donemHucre = ws.getCell(2, 1);
-    donemHucre.value = 'Dönem: ' + donem + '    ·    Oluşturulma: ' + new Date().toLocaleString('tr-TR');
-    donemHucre.font = { size: 10, color: { argb: 'FF9FC7D6' } };
-    donemHucre.fill = zemin('030910');
-    donemHucre.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
-    ws.getRow(2).height = 20;
-
-    const hb = ws.getRow(3);
-    sutunlar.forEach((x, idx) => {
-      const cell = hb.getCell(idx + 1);
-      cell.value = x.ad;
-      cell.font = { bold: true, size: 10, color: { argb: hex(x.renk) } };
-      cell.fill = zemin('0B1C28');
-      cell.alignment = { vertical: 'middle', horizontal: idx < 2 ? 'left' : 'center', wrapText: true };
-      cell.border = { ...kutu, bottom: { style: 'medium', color: { argb: 'FFFF7A1A' } } };
-    });
-    hb.height = 44;
+    const kenarRenk = '173A4F';
+    const kutu = { l: { s: 'thin', c: kenarRenk }, r: { s: 'thin', c: kenarRenk }, t: { s: 'thin', c: kenarRenk }, b: { s: 'thin', c: kenarRenk } };
+    const son = sutunlar.length;
+    const dolgu = (n, s) => Array.from({ length: n }, () => ({ v: null, s }));
+    const satirlar = [];
+    satirlar.push({ ht: 30, hucreler: [{ v: 'SEYPET — PERSONEL MAAŞ ÖZETİ', s: { bold: true, size: 15, color: 'FF7A1A', fill: '030910', h: 'left', indent: 1 } }, ...dolgu(son - 1, { fill: '030910' })] });
+    satirlar.push({ ht: 20, hucreler: [{ v: 'Dönem: ' + donem + '    ·    Oluşturulma: ' + new Date().toLocaleString('tr-TR'), s: { size: 10, color: '9FC7D6', fill: '030910', h: 'left', indent: 1 } }, ...dolgu(son - 1, { fill: '030910' })] });
+    satirlar.push({ ht: 44, hucreler: sutunlar.map((x, idx) => ({ v: x.ad, s: { bold: true, size: 10, color: x.renk, fill: '0B1C28', h: idx < 2 ? 'left' : 'center', border: { ...kutu, b: { s: 'medium', c: 'FF7A1A' } } } })) });
 
     const toplam = {};
     sutunlar.forEach(x => { if (x.tur === 'tutar') toplam[x.k] = 0; });
-    let satirNo = 4;
     satirVeri.forEach((v, n) => {
-      const row = ws.getRow(satirNo);
       const arka = n % 2 === 0 ? '0B1C28' : '10283A';
-      sutunlar.forEach((x, idx) => {
-        const cell = row.getCell(idx + 1);
-        cell.value = v[x.k];
-        if (x.tur === 'tutar') { toplam[x.k] += Number(v[x.k]) || 0; cell.numFmt = tutarFormat; }
-        const subeRenk = (x.k === 'ad' || x.k === 'sube') && KASA_RENK[v.kasa_id];
-        cell.font = { bold: idx === 0 || !!subeRenk, size: 11, color: { argb: subeRenk ? hex(KASA_RENK[v.kasa_id].slice(1).toUpperCase()) : hex(x.renk) } };
-        cell.fill = zemin(arka);
-        cell.alignment = { vertical: 'middle', horizontal: x.tur === 'tutar' ? 'right' : 'left', indent: x.tur === 'metin' ? 1 : 0 };
-        cell.border = kutu;
-      });
-      row.height = 26;
-      satirNo++;
+      const sube = KASA_RENK[v.kasa_id] ? KASA_RENK[v.kasa_id].slice(1).toUpperCase() : null;
+      satirlar.push({ ht: 26, hucreler: sutunlar.map((x, idx) => {
+        const tutar = x.tur === 'tutar';
+        if (tutar) toplam[x.k] += Number(v[x.k]) || 0;
+        const renkli = sube && (x.k === 'ad' || x.k === 'sube');
+        return { v: v[x.k], s: { bold: idx === 0 || !!renkli, size: 11, color: renkli ? sube : x.renk, fill: arka,
+                 nf: tutar ? tutarFormat : null, h: tutar ? 'right' : 'left', indent: tutar ? 0 : 1, border: kutu } };
+      }) });
     });
+    satirlar.push({ ht: 30, hucreler: sutunlar.map((x, idx) => {
+      const tutar = x.tur === 'tutar';
+      return { v: idx === 0 ? 'TOPLAM' : (tutar ? toplam[x.k] : null),
+               s: { bold: true, size: 11, color: idx === 0 ? 'FF7A1A' : x.renk, fill: '10283A', nf: tutar ? tutarFormat : null,
+                    h: tutar ? 'right' : 'left', indent: idx === 0 ? 1 : 0, border: { ...kutu, t: { s: 'medium', c: 'FF7A1A' } } } };
+    }) });
 
-    const tr = ws.getRow(satirNo);
-    sutunlar.forEach((x, idx) => {
-      const cell = tr.getCell(idx + 1);
-      if (idx === 0) cell.value = 'TOPLAM';
-      else if (x.tur === 'tutar') { cell.value = toplam[x.k]; cell.numFmt = tutarFormat; }
-      cell.font = { bold: true, size: 11, color: { argb: idx === 0 ? 'FFFF7A1A' : hex(x.renk) } };
-      cell.fill = zemin('10283A');
-      cell.alignment = { vertical: 'middle', horizontal: x.tur === 'tutar' ? 'right' : 'left', indent: idx === 0 ? 1 : 0 };
-      cell.border = { ...kutu, top: { style: 'medium', color: { argb: 'FFFF7A1A' } } };
-    });
-    tr.height = 30;
-
-    const buf = await wb.xlsx.writeBuffer();
+    const birlesik = ['A1:' + SUTUN_ADI(son - 1) + '1', 'A2:' + SUTUN_ADI(son - 1) + '2'];
+    const dosya = xlsxOlustur('Personel Maaş Özeti', satirlar, sutunlar.map(x => x.w), birlesik, 3);
+    const blob = new Blob([dosya], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' });
+    const url = URL.createObjectURL(blob);
     const link = document.createElement('a');
-    link.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    link.href = url;
     link.download = 'personel_maas_ozeti_' + donem + '.xlsx';
+    document.body.appendChild(link);
     link.click();
+    link.remove();
+    setTimeout(() => URL.revokeObjectURL(url), 1000);
   }
 
   // ---- Kayıt (personel_maas tablosuna yazar) ----
