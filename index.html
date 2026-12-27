@@ -777,11 +777,14 @@
     govde.innerHTML = '';
     const top = { nakit: 0, kart: 0, adblue: 0, toplam: 0, tekel: 0, gida: 0, icecek: 0, muh: 0, gun: 0, iade: 0, fis: 0, fark: 0, manuel: 0 };
 
+    let netAc = 0, netFz = 0;
     if (rows.length === 0) {
-      govde.innerHTML = '<tr class="bos"><td colspan="17">Bu aralıkta veri yok</td></tr>';
+      govde.innerHTML = '<tr class="bos"><td colspan="15">Bu aralıkta veri yok</td></tr>';
     }
     rows.forEach((r, idx) => {
       Object.keys(top).forEach(k => top[k] += r[k]);
+      const rn = r.fark + r.manuel;
+      if (rn < -0.005) netAc += -rn; else if (rn > 0.005) netFz += rn;
       const tr = document.createElement('tr');
       tr.innerHTML = `
         <td class="kasa" style="color:${kasaRengiAd(r.kasalar)}">${kacis(r.personel)}</td><td>${kacis(r.kasalar)}</td>
@@ -804,7 +807,9 @@
     document.getElementById('rGun').textContent = top.gun;
     document.getElementById('rIade').textContent = para.format(top.iade);
     document.getElementById('rManuel').textContent = para.format(top.manuel);
-    document.getElementById('rNet').textContent = farkHucre(top.fark + top.manuel).metin;
+    document.getElementById('rNet').innerHTML =
+      '<div style="color:var(--danger)">Açık: -' + para.format(netAc) + '</div>' +
+      '<div style="color:var(--warn)">Fazla: +' + para.format(netFz) + '</div>';
   }
 
   async function raporGetir() {
