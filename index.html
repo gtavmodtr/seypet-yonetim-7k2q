@@ -533,7 +533,7 @@
 
       tr.innerHTML = `
         <td class="kasa">${k.ad}</td>
-        <td>${personel}</td>
+        <td style="color:${KASA_RENKLERI[k.id]}">${personel}</td>
         <td>${para.format(h.net)}</td>
         <td>${para.format(h.kart)}</td>
         <td>${para.format(h.adblue)}</td>
@@ -696,6 +696,13 @@
   }
 
   // ---- Kasiyer bazlı satış raporu ----
+  // Şubelere ait isim renkleri (index.html ile aynı)
+  const KASA_RENKLERI = { elbasi: '#ff7a1a', gomec: '#2dd4bf', bogazkopru: '#38bdf8', ormankoy: '#4ade80', beydegirmeni: '#c084fc', himmetdede: '#f472b6', orensehir: '#facc15', uckuyu: '#f87171' };
+  function kasaRengiAd(kasaAdlari) {
+    const ilk = String(kasaAdlari || '').split(',')[0].trim();
+    const k = KASALAR.find(x => x.ad === ilk);
+    return k ? KASA_RENKLERI[k.id] : '';
+  }
   let raporVeri = null;
 
   function raporHesapla(satirlar, acikKayitlari = []) {
@@ -743,7 +750,7 @@
       Object.keys(top).forEach(k => top[k] += r[k]);
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td class="kasa">${kacis(r.personel)}</td><td>${kacis(r.kasalar)}</td>
+        <td class="kasa" style="color:${kasaRengiAd(r.kasalar)}">${kacis(r.personel)}</td><td>${kacis(r.kasalar)}</td>
         <td>${para.format(r.nakit)}</td><td>${para.format(r.kart)}</td><td>${para.format(r.adblue)}</td>
         <td>${para.format(r.toplam)}</td>
         <td>${para.format(r.tekel)}</td><td>${para.format(r.gida)}</td>
