@@ -793,6 +793,10 @@
     });
   });
   $('elden').addEventListener('input', guncelle);
+  // Tutar alanına tıklanınca 0,00 kendiliğinden silinir; boş bırakılırsa tekrar 0,00 yazılır
+  ['maas', 'devamsiz', 'banka', 'avans', 'elden'].forEach(id => {
+    $(id).addEventListener('focus', () => { if (pf($(id).value) === 0) $(id).value = ''; });
+  });
   $('elden').addEventListener('blur', () => { $('elden').value = sayi(pf($('elden').value)); guncelle(); });
 
   // ---- Başlat (yalnızca giriş yapıldıktan sonra) ----
