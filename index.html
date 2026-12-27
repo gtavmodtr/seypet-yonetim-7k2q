@@ -160,6 +160,12 @@
   .ust { border-top: 2px solid #14b8a6; }
   h1 { color: #5eead4; }
   .ozet div b { color: #fff; }
+  /* Özet kutularının başlıkları, değerleriyle aynı renkte */
+  .ozet div:nth-child(1) span { color: #67e8f9; }
+  .ozet div:nth-child(2) span { color: #fbbf24; }
+  .ozet div:nth-child(3) span { color: #9fc7d6; }
+  #oToplam { color: #67e8f9; }
+  .ozet div { text-align: center; }
   @media print {
     .ust button, .ust label { display: none !important; }
     body { background: #fff; color: #000; padding: 0; }
@@ -593,7 +599,7 @@
 
     document.getElementById('oToplam').textContent = para.format(gT);
     document.getElementById('oFark').innerHTML =
-      '<span style="display:flex;gap:16px;flex-wrap:wrap;font-size:0.95rem">' +
+      '<span style="display:flex;justify-content:center;gap:16px;flex-wrap:wrap;font-size:0.95rem">' +
       '<span style="color:var(--danger)">Açık: -' + para.format(gAc) + '</span>' +
       '<span style="color:var(--warn)">Fazla: +' + para.format(gFz) + '</span></span>';
     document.getElementById('oKasa').textContent = gelen + ' / ' + KASALAR.length;
