@@ -317,6 +317,7 @@
         </tfoot>
       </table>
     </div>
+    <div style="margin:8px 0 14px"><button class="secondary" onclick="acikTxtIndir()">Tüm kasiyerlerin açık / fazla raporunu TXT indir</button></div>
     <h3 class="mBolum">Personel Açık / Fazla Ekle</h3>
     <div class="acik-form">
       <select id="aPersonel"></select>
@@ -1092,6 +1093,61 @@
     }
     satirlar.sort((a, b) => (a.tarih < b.tarih ? -1 : a.tarih > b.tarih ? 1 : 0));
     govde.innerHTML = satirlar.map(x => x.html).join('');
+  }
+
+  // Seçili aralıktaki tüm kasiyerlerin açık / fazla kayıtlarını (tarih ve açıklamalarıyla) TXT olarak indirir
+  function acikTxtIndir() {
+    const manuelListe = acikSonManuel || [];
+    const gunlukListe = acikSonGunluk || [];
+    if (manuelListe.length === 0 && gunlukListe.length === 0) {
+      uyari('Önce "Raporu Getir" ile tarih aralığını yükleyin.');
+      return;
+    }
+    const sayi = v => Number(v).toLocaleString('tr-TR', { minimumFractionDigits: 2, maximumFractionDigits: 2 });
+    const isaretli = v => (v > 0.005 ? '+' : v < -0.005 ? '-' : '') + sayi(Math.abs(v));
+    const tur = v => (v < -0.005 ? 'Açık' : v > 0.005 ? 'Fazla' : 'Tam');
+    const tarihYaz = t => String(t || '').split('-').reverse().join('.');
+    const gruplar = {};
+    const ekle = (ad, satir) => {
+      const k = (ad || '').trim() || 'Belirtilmemiş';
+      (gruplar[k] = gruplar[k] || []).push(satir);
+    };
+    manuelListe.forEach(x => ekle(x.personel, {
+      tarih: x.tarih, tutar: pf(String(x.tutar)), kaynak: 'Manuel', aciklama: x.aciklama || '-'
+    }));
+    gunlukListe.forEach(x => {
+      const kasaAd = (KASALAR.find(k => k.id === x.kasa_id) || { ad: x.kasa_id }).ad;
+      ekle(x.personel, { tarih: x.tarih, tutar: pf(String(x.fark)), kaynak: 'Kasa farkı', aciklama: 'Gün sonu kasa farkı (' + kasaAd + ')' });
+    });
+    const bas = document.getElementById('raporBas').value;
+    const bit = document.getElementById('raporBit').value;
+    const satirlar = [
+      'KASİYER AÇIK / FAZLA RAPORU',
+      'Dönem: ' + tarihYaz(bas) + ' - ' + tarihYaz(bit),
+      'Oluşturulma: ' + new Date().toLocaleString('tr-TR'),
+      ''
+    ];
+    let genel = 0;
+    Object.keys(gruplar).sort((a, b) => a.localeCompare(b, 'tr')).forEach(ad => {
+      const liste = gruplar[ad].sort((a, b) => (a.tarih < b.tarih ? -1 : a.tarih > b.tarih ? 1 : 0));
+      const toplam = liste.reduce((t, x) => t + x.tutar, 0);
+      genel += toplam;
+      satirlar.push('----------------------------------------');
+      satirlar.push('Kasiyer: ' + ad);
+      satirlar.push('Toplam: ' + isaretli(toplam) + ' TL (' + tur(toplam) + ')');
+      satirlar.push('Tarih | Tür | Tutar (TL) | Kaynak | Açıklama');
+      liste.forEach(x => satirlar.push(
+        tarihYaz(x.tarih) + ' | ' + tur(x.tutar) + ' | ' + isaretli(x.tutar) + ' | ' + x.kaynak + ' | ' + x.aciklama));
+      satirlar.push('');
+    });
+    if (Object.keys(gruplar).length === 0) satirlar.push('Bu aralıkta açık / fazla kaydı yok.');
+    satirlar.push('========================================');
+    satirlar.push('GENEL TOPLAM: ' + isaretli(genel) + ' TL (' + tur(genel) + ')');
+    const metin = '\ufeff' + satirlar.join('\r\n');
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([metin], { type: 'text/plain;charset=utf-8' }));
+    link.download = 'acik_fazla_' + bas + '_' + bit + '.txt';
+    link.click();
   }
 
   async function acikEkle() {
