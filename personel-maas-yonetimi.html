@@ -61,6 +61,10 @@
   th,td{padding:8px 6px;border-bottom:1px solid var(--line);text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}
   th{color:var(--turuncu);font-size:11.5px;text-transform:uppercase;letter-spacing:.6px}
   th:first-child,td:first-child{text-align:left}
+  #ozetTablo { table-layout: auto; }
+  #ozetTablo th, #ozetTablo td { padding: 8px 4px; white-space: normal; word-break: break-word; }
+  #ozetTablo td:nth-child(2) { font-size: 11px; white-space: nowrap; word-break: normal; }
+  #ozetTablo th small { display: block; text-transform: none; letter-spacing: 0; font-size: 10px; font-weight: 600; opacity: .85; margin-top: 2px; }
   tr.sec{cursor:pointer} tr.sec:hover{background:rgba(94,234,212,.08)}
   tr.sec.aktif{background:rgba(94,234,212,.14)}
   tfoot td{font-weight:800;color:var(--turk);border-bottom:0}
@@ -269,10 +273,10 @@
 
   <section class="kart" style="margin-top:14px">
     <h2 style="margin-top:0">Tüm personel · dönem toplamı<button onclick="ozetExcelIndir()" style="background:#ff7a1a;color:#000;font-weight:800;border:0;border-radius:8px;padding:7px 14px;cursor:pointer;margin-left:14px;vertical-align:middle">Excel indir</button></h2>
-      <div style="overflow-x:auto">
-        <table>
+      <div>
+        <table id="ozetTablo">
           <thead>
-            <tr><th>Personel</th><th>IBAN</th><th style="text-align:left">Şube</th><th>1 Aylık Maaş</th><th>Bankaya Yatan (Net, Avans Düşülmüş)</th><th>Elden Alacağı (Açık ve Devamsızlık Düşülmüş)</th><th>Avans</th><th>Devamsızlık Tutarı</th><th>Toplam Açık</th></tr>
+            <tr><th>Personel</th><th>IBAN</th><th style="text-align:left">Şube</th><th>1 Aylık Maaş</th><th>Bankaya Yatan<small>(Net, Avans Düşülmüş)</small></th><th>Elden Alacağı<small>(Açık ve Devamsızlık Düşülmüş)</small></th><th>Avans</th><th>Devamsızlık Tutarı</th><th>Toplam Açık</th></tr>
           </thead>
           <tbody id="ozetGovde"></tbody>
           <tfoot><tr id="ozetToplam"></tr></tfoot>
