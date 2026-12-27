@@ -302,6 +302,8 @@
     { id: 'orensehir', ad: 'Örenşehir' }, { id: 'uckuyu', ad: 'Üçkuyu' }
   ];
   const KASA_AD = Object.fromEntries(KASALAR.map(k => [k.id, k.ad]));
+  // IBAN: boşlukları kaldırır, büyük harfe çevirir (tablo ve Excel'de birleşik görünür)
+  const ibanTemizle = s => String(s || '').replace(/\s+/g, '').toUpperCase();
   // Şube renkleri: yönetici panelindeki kasa renkleriyle aynı
   const KASA_RENK = { elbasi: '#ff7a1a', gomec: '#2dd4bf', bogazkopru: '#38bdf8', ormankoy: '#4ade80',
     beydegirmeni: '#c084fc', himmetdede: '#f472b6', orensehir: '#facc15', uckuyu: '#f87171' };
@@ -369,7 +371,7 @@
   async function personelleriYukle() {
     const satirlar = await bulutGet('personeller?select=id,ad,kasa_id,iban&aktif=eq.true&order=ad.asc');
     PERSONEL = satirlar.map(r => ({
-      id: r.id, ad: r.ad, kasa_id: r.kasa_id, sube: KASA_AD[r.kasa_id] || r.kasa_id, iban: r.iban || '',
+      id: r.id, ad: r.ad, kasa_id: r.kasa_id, sube: KASA_AD[r.kasa_id] || r.kasa_id, iban: ibanTemizle(r.iban),
       iseGiris: '', maas: 0, banka: 0, elden: 0, avans: 0, devamsiz: 0, acik: []
     }));
   }
@@ -493,7 +495,7 @@
     secili.devamsiz = pf($('devamsiz').value);
     secili.banka = pf($('banka').value);
     secili.avans = pf($('avans').value);
-    secili.iban = $('iban').value.trim();
+    secili.iban = ibanTemizle($('iban').value);
     $('bankaNet').value = sayi(secili.banka - secili.avans);
     secili.elden = pf($('elden').value); // elle girilebilir; maaş/banka değişince otomatik güncellenir
     $('kidem').value = kidemMetni(secili.iseGiris, $('donem').value);
@@ -675,7 +677,7 @@
     ];
     const satirVeri = ozetSirali().map(p => {
       const h = hesapla(p);
-      return { ad: p.ad, iban: p.iban || '', sube: p.sube, kasa_id: p.kasa_id, maas: p.maas, bankaNet: p.banka - p.avans, elden: h.eldenNet,
+      return { ad: p.ad, iban: ibanTemizle(p.iban), sube: p.sube, kasa_id: p.kasa_id, maas: p.maas, bankaNet: p.banka - p.avans, elden: h.eldenNet,
                avans: p.avans, dev: h.devamsizTutar, acik: h.acikToplam };
     });
     const tutarFormat = '#,##0.00 "TL";-#,##0.00 "TL";0,00 "TL"';
