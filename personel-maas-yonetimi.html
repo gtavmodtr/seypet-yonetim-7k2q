@@ -272,7 +272,7 @@
       <div style="overflow-x:auto">
         <table>
           <thead>
-            <tr><th>Personel</th><th>Şube</th><th>1 Aylık Maaş</th><th>Bankaya Yatan (Net, Avans Düşülmüş)</th><th>Elden Alacağı (Açık ve Devamsızlık Düşülmüş)</th><th>Avans</th><th>Devamsızlık Tutarı</th><th>Toplam Açık</th></tr>
+            <tr><th>Personel</th><th>IBAN</th><th>Şube</th><th>1 Aylık Maaş</th><th>Bankaya Yatan (Net, Avans Düşülmüş)</th><th>Elden Alacağı (Açık ve Devamsızlık Düşülmüş)</th><th>Avans</th><th>Devamsızlık Tutarı</th><th>Toplam Açık</th></tr>
           </thead>
           <tbody id="ozetGovde"></tbody>
           <tfoot><tr id="ozetToplam"></tr></tfoot>
@@ -534,11 +534,11 @@
       T.avans += p.avans; T.dev += h.devamsizTutar; T.acik += h.acikToplam;
       const renk = KASA_RENK[p.kasa_id] || '#e2e8f0';
       return `<tr class="sec ${secili && p.id === secili.id ? 'aktif' : ''}" data-id="${p.id}">
-        <td style="color:${renk};font-weight:700">${p.ad}</td><td style="color:${renk};font-weight:700">${p.sube}</td><td>${sayi(p.maas)}</td><td>${sayi(bankaNet)}</td>
+        <td style="color:${renk};font-weight:700">${p.ad}</td><td style="white-space:nowrap;font-family:Consolas,monospace;font-size:12px">${p.iban || '-'}</td><td style="color:${renk};font-weight:700">${p.sube}</td><td>${sayi(p.maas)}</td><td>${sayi(bankaNet)}</td>
         <td>${sayi(h.eldenNet)}</td><td>${sayi(p.avans)}</td><td class="d-neg">${sayi(h.devamsizTutar)}</td>
         <td class="d-neg">${sayi(h.acikToplam)}</td></tr>`;
     }).join('');
-    $('ozetToplam').innerHTML = `<td>Toplam</td><td></td><td>${sayi(T.maas)}</td><td>${sayi(T.banka)}</td>
+    $('ozetToplam').innerHTML = `<td>Toplam</td><td></td><td></td><td>${sayi(T.maas)}</td><td>${sayi(T.banka)}</td>
       <td>${sayi(T.elden)}</td><td>${sayi(T.avans)}</td><td>${sayi(T.dev)}</td><td>${sayi(T.acik)}</td>`;
   }
 
@@ -664,6 +664,7 @@
     const donem = $('donem').value;
     const sutunlar = [
       { ad: 'Personel', w: 26, renk: 'C084FC', tur: 'metin', k: 'ad' },
+      { ad: 'IBAN', w: 32, renk: '67E8F9', tur: 'metin', k: 'iban' },
       { ad: 'Şube', w: 18, renk: '9FC7D6', tur: 'metin', k: 'sube' },
       { ad: '1 Aylık Maaş', w: 18, renk: 'E2E8F0', tur: 'tutar', k: 'maas' },
       { ad: 'Bankaya Yatan (Net, Avans Düşülmüş)', w: 28, renk: '60A5FA', tur: 'tutar', k: 'bankaNet' },
@@ -674,7 +675,7 @@
     ];
     const satirVeri = ozetSirali().map(p => {
       const h = hesapla(p);
-      return { ad: p.ad, sube: p.sube, kasa_id: p.kasa_id, maas: p.maas, bankaNet: p.banka - p.avans, elden: h.eldenNet,
+      return { ad: p.ad, iban: p.iban || '', sube: p.sube, kasa_id: p.kasa_id, maas: p.maas, bankaNet: p.banka - p.avans, elden: h.eldenNet,
                avans: p.avans, dev: h.devamsizTutar, acik: h.acikToplam };
     });
     const tutarFormat = '#,##0.00 "TL";-#,##0.00 "TL";0,00 "TL"';
@@ -685,7 +686,7 @@
     const satirlar = [];
     satirlar.push({ ht: 30, hucreler: [{ v: 'SEYPET — PERSONEL MAAŞ ÖZETİ', s: { bold: true, size: 15, color: 'FF7A1A', fill: '030910', h: 'left', indent: 1 } }, ...dolgu(son - 1, { fill: '030910' })] });
     satirlar.push({ ht: 20, hucreler: [{ v: 'Dönem: ' + donem + '    ·    Oluşturulma: ' + new Date().toLocaleString('tr-TR'), s: { size: 10, color: '9FC7D6', fill: '030910', h: 'left', indent: 1 } }, ...dolgu(son - 1, { fill: '030910' })] });
-    satirlar.push({ ht: 44, hucreler: sutunlar.map((x, idx) => ({ v: x.ad, s: { bold: true, size: 10, color: x.renk, fill: '0B1C28', h: idx < 2 ? 'left' : 'center', border: { ...kutu, b: { s: 'medium', c: 'FF7A1A' } } } })) });
+    satirlar.push({ ht: 44, hucreler: sutunlar.map((x, idx) => ({ v: x.ad, s: { bold: true, size: 10, color: x.renk, fill: '0B1C28', h: idx < 3 ? 'left' : 'center', border: { ...kutu, b: { s: 'medium', c: 'FF7A1A' } } } })) });
 
     const toplam = {};
     sutunlar.forEach(x => { if (x.tur === 'tutar') toplam[x.k] = 0; });
