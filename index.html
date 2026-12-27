@@ -790,7 +790,7 @@
       if (rn < -0.005) netAc += -rn; else if (rn > 0.005) netFz += rn;
       const tr = document.createElement('tr');
       tr.innerHTML = `
-        <td class="kasa" style="color:${kasaRengiAd(r.kasalar)}">${kacis(r.personel)}</td><td>${kacis(r.kasalar)}</td>
+        <td class="kasa" style="color:${kasaRengiAd(r.kasalar)}">${kacis(r.personel)}</td><td style="color:${kasaRengiAd(r.kasalar)}">${kacis(r.kasalar)}</td>
         <td>${para.format(r.cikan)}</td><td>${para.format(r.kart)}</td><td>${para.format(r.adblue)}</td>
         <td>${para.format(r.toplam)}</td>
         <td>${para.format(r.tekel)}</td><td>${para.format(r.gida)}</td>
