@@ -268,12 +268,13 @@
       <div style="overflow-x:auto">
         <table>
           <thead>
-            <tr><th>Personel</th><th>Şube</th><th>Maaş</th><th>Devams.</th><th>Açık</th><th>Net</th><th>Bankaya</th><th>Elden kalan</th><th>Kalan</th></tr>
+            <tr><th>Personel</th><th>Şube</th><th>1 Aylık Maaş</th><th>Bankaya Yatan (Net, Avans Düşülmüş)</th><th>Elden Alacağı (Açık ve Devamsızlık Düşülmüş)</th><th>Avans</th><th>Devamsızlık Tutarı</th><th>Toplam Açık</th></tr>
           </thead>
           <tbody id="ozetGovde"></tbody>
           <tfoot><tr id="ozetToplam"></tr></tfoot>
         </table>
       </div>
+      <div style="margin-top:10px"><button onclick="ozetExcelIndir()" style="background:#ff7a1a;color:#000;font-weight:800;border:0;border-radius:8px;padding:9px 16px;cursor:pointer">Excel indir (renkli tablo)</button></div>
       <p class="kucuk-ipucu" style="margin-top:8px">Satıra tıklayınca soldaki form o personele geçer.</p>
     </section>
   </div>
@@ -515,19 +516,130 @@
   }
 
   function ozetYaz() {
-    const T = { maas: 0, dev: 0, acik: 0, net: 0, banka: 0, eldenNet: 0, kalan: 0 };
+    const T = { maas: 0, banka: 0, elden: 0, avans: 0, dev: 0, acik: 0 };
     $('ozetGovde').innerHTML = PERSONEL.map(p => {
       const h = hesapla(p);
-      T.maas += p.maas; T.dev += h.devamsizTutar; T.acik += h.acikToplam;
-      T.net += h.net; T.banka += p.banka; T.eldenNet += h.eldenNet; T.kalan += h.kalan;
-      const kalanCls = Math.abs(h.kalan) < 0.005 ? 'd-pos' : (h.kalan > 0 ? 'd-neg' : 'd-turuncu');
+      const bankaNet = p.banka - p.avans;
+      T.maas += p.maas; T.banka += bankaNet; T.elden += h.eldenNet;
+      T.avans += p.avans; T.dev += h.devamsizTutar; T.acik += h.acikToplam;
       return `<tr class="sec ${secili && p.id === secili.id ? 'aktif' : ''}" data-id="${p.id}">
-        <td>${p.ad}</td><td>${p.sube}</td><td>${sayi(p.maas)}</td><td class="d-neg">${sayi(h.devamsizTutar)}</td>
-        <td class="d-neg">${sayi(h.acikToplam)}</td><td>${sayi(h.net)}</td>
-        <td>${sayi(p.banka)}</td><td>${sayi(h.eldenNet)}</td><td class="${kalanCls}">${sayi(h.kalan)}</td></tr>`;
+        <td>${p.ad}</td><td>${p.sube}</td><td>${sayi(p.maas)}</td><td>${sayi(bankaNet)}</td>
+        <td>${sayi(h.eldenNet)}</td><td>${sayi(p.avans)}</td><td class="d-neg">${sayi(h.devamsizTutar)}</td>
+        <td class="d-neg">${sayi(h.acikToplam)}</td></tr>`;
     }).join('');
-    $('ozetToplam').innerHTML = `<td>Toplam</td><td></td><td>${sayi(T.maas)}</td><td>${sayi(T.dev)}</td>
-      <td>${sayi(T.acik)}</td><td>${sayi(T.net)}</td><td>${sayi(T.banka)}</td><td>${sayi(T.eldenNet)}</td><td>${sayi(T.kalan)}</td>`;
+    $('ozetToplam').innerHTML = `<td>Toplam</td><td></td><td>${sayi(T.maas)}</td><td>${sayi(T.banka)}</td>
+      <td>${sayi(T.elden)}</td><td>${sayi(T.avans)}</td><td>${sayi(T.dev)}</td><td>${sayi(T.acik)}</td>`;
+  }
+
+  // ExcelJS kütüphanesini yalnızca Excel indirirken yükler
+  function excelJsYukle() {
+    return new Promise((coz, reddet) => {
+      if (window.ExcelJS) return coz(window.ExcelJS);
+      const sc = document.createElement('script');
+      sc.src = 'https://cdn.jsdelivr.net/npm/exceljs@4.4.0/dist/exceljs.min.js';
+      sc.onload = () => coz(window.ExcelJS);
+      sc.onerror = () => reddet(new Error('exceljs yüklenemedi'));
+      document.head.appendChild(sc);
+    });
+  }
+
+  async function ozetExcelIndir() {
+    if (!PERSONEL || PERSONEL.length === 0) { bilgiGoster('Önce personel verisi yüklenmeli.'); return; }
+    let ExcelJS;
+    try { ExcelJS = await excelJsYukle(); }
+    catch (e) { bilgiGoster('Excel kütüphanesi yüklenemedi. İnternet bağlantısını kontrol edin.'); return; }
+
+    const donem = $('donem').value;
+    const sutunlar = [
+      { ad: 'Personel', w: 26, renk: 'C084FC', tur: 'metin', k: 'ad' },
+      { ad: 'Şube', w: 18, renk: '9FC7D6', tur: 'metin', k: 'sube' },
+      { ad: '1 Aylık Maaş', w: 18, renk: 'E2E8F0', tur: 'tutar', k: 'maas' },
+      { ad: 'Bankaya Yatan (Net, Avans Düşülmüş)', w: 28, renk: '60A5FA', tur: 'tutar', k: 'bankaNet' },
+      { ad: 'Elden Alacağı (Açık ve Devamsızlık Düşülmüş)', w: 34, renk: '4ADE80', tur: 'tutar', k: 'elden' },
+      { ad: 'Avans', w: 16, renk: 'FACC15', tur: 'tutar', k: 'avans' },
+      { ad: 'Devamsızlık Tutarı', w: 22, renk: 'FF9A4D', tur: 'tutar', k: 'dev' },
+      { ad: 'Toplam Açık', w: 20, renk: 'FF4D4D', tur: 'tutar', k: 'acik' }
+    ];
+    const satirVeri = PERSONEL.map(p => {
+      const h = hesapla(p);
+      return { ad: p.ad, sube: p.sube, maas: p.maas, bankaNet: p.banka - p.avans, elden: h.eldenNet,
+               avans: p.avans, dev: h.devamsizTutar, acik: h.acikToplam };
+    });
+
+    const wb = new ExcelJS.Workbook();
+    wb.creator = 'Seypet Personel Maaş';
+    const ws = wb.addWorksheet('Personel Maaş Özeti', { views: [{ state: 'frozen', ySplit: 3 }] });
+    ws.columns = sutunlar.map(x => ({ width: x.w }));
+    const son = sutunlar.length;
+    const hex = h => 'FF' + h;
+    const zemin = h => ({ type: 'pattern', pattern: 'solid', fgColor: { argb: hex(h) } });
+    const kutu = { top: { style: 'thin', color: { argb: 'FF173A4F' } }, bottom: { style: 'thin', color: { argb: 'FF173A4F' } },
+                   left: { style: 'thin', color: { argb: 'FF173A4F' } }, right: { style: 'thin', color: { argb: 'FF173A4F' } } };
+    const tutarFormat = '#,##0.00 "TL";-#,##0.00 "TL";0,00 "TL"';
+
+    ws.mergeCells(1, 1, 1, son);
+    const baslik = ws.getCell(1, 1);
+    baslik.value = 'SEYPET — PERSONEL MAAŞ ÖZETİ';
+    baslik.font = { bold: true, size: 15, color: { argb: 'FFFF7A1A' } };
+    baslik.fill = zemin('030910');
+    baslik.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+    ws.getRow(1).height = 30;
+
+    ws.mergeCells(2, 1, 2, son);
+    const donemHucre = ws.getCell(2, 1);
+    donemHucre.value = 'Dönem: ' + donem + '    ·    Oluşturulma: ' + new Date().toLocaleString('tr-TR');
+    donemHucre.font = { size: 10, color: { argb: 'FF9FC7D6' } };
+    donemHucre.fill = zemin('030910');
+    donemHucre.alignment = { vertical: 'middle', horizontal: 'left', indent: 1 };
+    ws.getRow(2).height = 20;
+
+    const hb = ws.getRow(3);
+    sutunlar.forEach((x, idx) => {
+      const cell = hb.getCell(idx + 1);
+      cell.value = x.ad;
+      cell.font = { bold: true, size: 10, color: { argb: hex(x.renk) } };
+      cell.fill = zemin('0B1C28');
+      cell.alignment = { vertical: 'middle', horizontal: idx < 2 ? 'left' : 'center', wrapText: true };
+      cell.border = { ...kutu, bottom: { style: 'medium', color: { argb: 'FFFF7A1A' } } };
+    });
+    hb.height = 44;
+
+    const toplam = {};
+    sutunlar.forEach(x => { if (x.tur === 'tutar') toplam[x.k] = 0; });
+    let satirNo = 4;
+    satirVeri.forEach((v, n) => {
+      const row = ws.getRow(satirNo);
+      const arka = n % 2 === 0 ? '0B1C28' : '10283A';
+      sutunlar.forEach((x, idx) => {
+        const cell = row.getCell(idx + 1);
+        cell.value = v[x.k];
+        if (x.tur === 'tutar') { toplam[x.k] += Number(v[x.k]) || 0; cell.numFmt = tutarFormat; }
+        cell.font = { bold: idx === 0, size: 11, color: { argb: hex(x.renk) } };
+        cell.fill = zemin(arka);
+        cell.alignment = { vertical: 'middle', horizontal: x.tur === 'tutar' ? 'right' : 'left', indent: x.tur === 'metin' ? 1 : 0 };
+        cell.border = kutu;
+      });
+      row.height = 26;
+      satirNo++;
+    });
+
+    const tr = ws.getRow(satirNo);
+    sutunlar.forEach((x, idx) => {
+      const cell = tr.getCell(idx + 1);
+      if (idx === 0) cell.value = 'TOPLAM';
+      else if (x.tur === 'tutar') { cell.value = toplam[x.k]; cell.numFmt = tutarFormat; }
+      cell.font = { bold: true, size: 11, color: { argb: idx === 0 ? 'FFFF7A1A' : hex(x.renk) } };
+      cell.fill = zemin('10283A');
+      cell.alignment = { vertical: 'middle', horizontal: x.tur === 'tutar' ? 'right' : 'left', indent: idx === 0 ? 1 : 0 };
+      cell.border = { ...kutu, top: { style: 'medium', color: { argb: 'FFFF7A1A' } } };
+    });
+    tr.height = 30;
+
+    const buf = await wb.xlsx.writeBuffer();
+    const link = document.createElement('a');
+    link.href = URL.createObjectURL(new Blob([buf], { type: 'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet' }));
+    link.download = 'personel_maas_ozeti_' + donem + '.xlsx';
+    link.click();
   }
 
   // ---- Kayıt (personel_maas tablosuna yazar) ----
