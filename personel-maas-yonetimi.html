@@ -69,6 +69,14 @@
   tr.sec.aktif{background:rgba(94,234,212,.14)}
   tfoot td{font-weight:800;color:var(--turk);border-bottom:0}
   .acik-liste{font-size:13px;margin-top:6px}
+  .avans-ekle{display:flex;gap:6px;flex-wrap:wrap;align-items:center}
+  .avans-ekle input{flex:1 1 120px;min-width:0}
+  .avans-ekle input#avAciklama{flex:2 1 160px}
+  .avans-satir{display:flex;gap:8px;align-items:center;padding:6px 0;border-bottom:1px dashed var(--line);font-size:13px}
+  .avans-satir span{flex:1}
+  .avans-satir b{font-variant-numeric:tabular-nums}
+  .avans-sil{background:none;border:0;color:var(--kirmizi);cursor:pointer;font-size:14px;padding:2px 6px}
+  .avans-toplam{display:flex;justify-content:space-between;padding:8px 0 0;font-weight:800}
   .acik-liste div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px dashed var(--line)}
   .acik-bos{color:var(--muted);font-size:13px;padding:6px 0}
   .kayit-alan{margin-top:14px;display:flex;flex-direction:column;align-items:flex-end;gap:6px}
@@ -217,9 +225,9 @@
       </div>
       <div class="iki">
         <div class="alan">
-          <label for="avans">Avans (₺)</label>
-          <input type="text" id="avans" class="tutar" inputmode="decimal">
-          <span class="ipucu">Bankaya yatandan düşülür</span>
+          <label for="avans">Avans (₺) · dönem toplamı</label>
+          <input type="text" id="avans" class="tutar" readonly>
+          <span class="ipucu">Aşağıdaki avans kayıtlarının toplamı, bankaya yatandan düşülür</span>
         </div>
         <div class="alan">
           <label for="bankaNet">Bankaya yatan net (₺)</label>
@@ -236,6 +244,16 @@
           <label>Devamsızlık tutarı (₺)</label>
           <input type="text" id="devamsizTutar" class="tutar" readonly>
         </div>
+      </div>
+      <div class="alan" id="avansBolum">
+        <label>Avans kayıtları (tarih bazlı, bankaya yatandan düşülür)</label>
+        <div class="avans-ekle">
+          <input type="date" id="avTarih">
+          <input type="text" id="avTutar" class="tutar" inputmode="decimal" placeholder="Tutar (₺)">
+          <input type="text" id="avAciklama" placeholder="Açıklama (isteğe bağlı)">
+          <button type="button" class="btn" id="avEkleBtn">Avans ekle</button>
+        </div>
+        <div id="avansListe" class="avans-liste"></div>
       </div>
       <div class="alan">
         <label>Elden kalan ödeme (açık ve devamsızlık düşülmüş · bilgi amaçlı)</label>
@@ -398,6 +416,9 @@
         bulutGet(`acik_kayitlari?select=id,personel_id,personel,tutar,tarih,aciklama&${aralik}`)
       ]);
       const maasMap = new Map(maasSatirlari.map(r => [r.personel_id, r]));
+      // Avans kayıtları (tablo yoksa eski tek alan değeri kullanılır)
+      const avansSatirlari = await bulutGet(`personel_avans?select=id,personel_id,tarih,tutar,aciklama&and=(tarih.gte.${bas},tarih.lte.${son})&order=tarih.asc`).catch(() => null);
+      avansTabloYok = avansSatirlari === null;
 
       PERSONEL.forEach(p => {
         const k = maasMap.get(p.id);
@@ -406,7 +427,9 @@
         p.devamsiz = k ? Number(k.devamsiz) : 0;
         p.banka = k ? Number(k.banka) : 0;
         p.elden = k ? Number(k.elden) : 0;
-        p.avans = k ? Number(k.avans || 0) : 0;
+        const avListe = avansSatirlari ? avansSatirlari.filter(a => a.personel_id === p.id) : null;
+        p.avansListe = avListe || [];
+        p.avans = avListe ? avListe.reduce((t, a) => t + Number(a.tutar), 0) : (k ? Number(k.avans || 0) : 0);
         p.acik = [];
 
         // Kasa gün sonu açıkları (aynı kasadaki aynı isimli personel)
@@ -478,7 +501,74 @@
     $('avans').value = sayi(secili.avans);
     $('elden').value = sayi(secili.elden);
     acikListeYaz();
+    avansListeYaz();
     guncelle();
+  }
+
+  // ---- Avans kayıtları ----
+  let avansTabloYok = false;
+  function avansKac(s) {
+    return String(s).replace(/[&<>"']/g, c => ({ '&': '&amp;', '<': '&lt;', '>': '&gt;', '"': '&quot;', "'": '&#39;' }[c]));
+  }
+  function varsayilanAvansTarihi() {
+    const { donem, bas } = donemAraligi();
+    const b = new Date();
+    const bugun = b.getFullYear() + '-' + String(b.getMonth() + 1).padStart(2, '0') + '-' + String(b.getDate()).padStart(2, '0');
+    return bugun.startsWith(donem) ? bugun : bas;
+  }
+  function avansListeYaz() {
+    if (!$('avTarih').value) $('avTarih').value = varsayilanAvansTarihi();
+    $('avEkleBtn').disabled = !bulutVar;
+    const kutu = $('avansListe');
+    if (!secili) { kutu.innerHTML = ''; return; }
+    if (avansTabloYok) {
+      kutu.innerHTML = '<div class="acik-bos">Avans tablosu bulunamadı. Supabase\'de supabase_personel_avans.sql dosyasını çalıştırın.</div>';
+      return;
+    }
+    const liste = (secili.avansListe || []).slice().sort((a, b) => String(a.tarih).localeCompare(String(b.tarih)));
+    const toplam = liste.reduce((t, a) => t + Number(a.tutar), 0);
+    kutu.innerHTML = (liste.length
+      ? liste.map(a => `<div class="avans-satir"><span>${tarihTR(a.tarih)}${a.aciklama ? ' · ' + avansKac(a.aciklama) : ''}</span><b>${para(Number(a.tutar))}</b><button type="button" class="avans-sil" onclick="avansSil(${a.id})" title="Kaldır">✕</button></div>`).join('')
+      : '<div class="acik-bos">Bu dönemde avans kaydı yok.</div>')
+      + `<div class="avans-toplam"><span>Avans toplamı (${liste.length} kayıt)</span><b>${para(toplam)}</b></div>`;
+  }
+  async function avansEkle() {
+    if (!bulutVar || !secili) { bilgiGoster('Bulut bağlantısı yok; avans kaydedilemedi.'); return; }
+    if (avansTabloYok) { bilgiGoster('Avans tablosu yok. Önce supabase_personel_avans.sql dosyasını çalıştırın.'); return; }
+    const tarih = $('avTarih').value;
+    const { bas, son } = donemAraligi();
+    const tutar = pf($('avTutar').value);
+    if (!tarih) { bilgiGoster('Avans tarihini seçin.'); return; }
+    if (tarih < bas || tarih > son) { bilgiGoster('Tarih seçili dönemin içinde olmalı (' + bas + ' – ' + son + ').'); return; }
+    if (!(tutar > 0)) { bilgiGoster('Avans tutarını girin.'); return; }
+    $('avEkleBtn').disabled = true;
+    try {
+      const r = await fetch(BULUT_URL + '/rest/v1/personel_avans', {
+        method: 'POST',
+        headers: { ...HEADERS, 'Content-Type': 'application/json', Prefer: 'return=minimal' },
+        body: JSON.stringify({ personel_id: secili.id, tarih: tarih, tutar: tutar, aciklama: $('avAciklama').value.trim() || null })
+      });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      $('avTutar').value = '';
+      $('avAciklama').value = '';
+      await donemVerisiYukle();
+      formuYaz();
+    } catch (e) {
+      bilgiGoster('Avans kaydedilemedi: ' + e.message);
+    } finally {
+      $('avEkleBtn').disabled = !bulutVar;
+    }
+  }
+  async function avansSil(id) {
+    if (!confirm('Bu avans kaydı silinsin mi?')) return;
+    try {
+      const r = await fetch(BULUT_URL + '/rest/v1/personel_avans?id=eq.' + id, { method: 'DELETE', headers: HEADERS });
+      if (!r.ok) throw new Error('HTTP ' + r.status);
+      await donemVerisiYukle();
+      formuYaz();
+    } catch (e) {
+      bilgiGoster('Avans silinemedi: ' + e.message);
+    }
   }
 
   function acikListeYaz() {
@@ -800,6 +890,7 @@
     });
   });
   $('elden').addEventListener('input', guncelle);
+  $('avEkleBtn').addEventListener('click', avansEkle);
   // Tutar alanına tıklanınca 0,00 kendiliğinden silinir; boş bırakılırsa tekrar 0,00 yazılır
   ['maas', 'devamsiz', 'banka', 'avans', 'elden'].forEach(id => {
     $(id).addEventListener('focus', () => { if (pf($(id).value) === 0) $(id).value = ''; });
