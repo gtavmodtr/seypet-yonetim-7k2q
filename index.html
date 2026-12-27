@@ -104,14 +104,14 @@
   /* Sütun renkleri: kasa ekranındaki kutucuk renkleriyle aynı */
   #gunlukTablo th:nth-child(2), #gunlukTablo tr:not(.bos) td:nth-child(2) { color: #c084fc; }
   #gunlukTablo th:nth-child(3), #gunlukTablo tr:not(.bos) td:nth-child(3) { color: #4ade80; }
-  #gunlukTablo th:nth-child(4), #gunlukTablo tr:not(.bos) td:nth-child(4) { color: #60a5fa; }
-  #gunlukTablo th:nth-child(5), #gunlukTablo tr:not(.bos) td:nth-child(5) { color: #facc15; }
-  #gunlukTablo th:nth-child(7), #gunlukTablo tr:not(.bos) td:nth-child(7) { color: #ff9a4d; }
+  #gunlukTablo th:nth-child(4), #gunlukTablo tr:not(.bos) td:nth-child(4) { color: #ff9a4d; }
+  #gunlukTablo th:nth-child(5), #gunlukTablo tr:not(.bos) td:nth-child(5) { color: #60a5fa; }
+  #gunlukTablo th:nth-child(6), #gunlukTablo tr:not(.bos) td:nth-child(6) { color: #facc15; }
   #gunlukTablo tfoot td:nth-child(3) { color: #4ade80; }
-  #gunlukTablo tfoot td:nth-child(4) { color: #60a5fa; }
-  #gunlukTablo tfoot td:nth-child(5) { color: #facc15; }
-  #gunlukTablo tfoot td:nth-child(7) { color: #ff9a4d; }
-  #gunlukTablo th:nth-child(2), #gunlukTablo th:nth-child(3), #gunlukTablo th:nth-child(4), #gunlukTablo th:nth-child(5), #gunlukTablo th:nth-child(7) { font-weight: 700; }
+  #gunlukTablo tfoot td:nth-child(4) { color: #ff9a4d; }
+  #gunlukTablo tfoot td:nth-child(5) { color: #60a5fa; }
+  #gunlukTablo tfoot td:nth-child(6) { color: #facc15; }
+  #gunlukTablo th:nth-child(2), #gunlukTablo th:nth-child(3), #gunlukTablo th:nth-child(4), #gunlukTablo th:nth-child(5), #gunlukTablo th:nth-child(6) { font-weight: 700; }
   .ozet .vurgu b { color: var(--accent); }
   button.secondary { color: var(--text); }
   .rapor { margin-top: 28px; }
@@ -268,16 +268,16 @@
     <table id="gunlukTablo">
       <thead>
         <tr>
-          <th>Kasa</th><th>Personel</th><th>Nakit (AdBlue düşülmüş)</th><th>Kredi Kartı</th>
-          <th>AdBlue</th><th>Fiş İptal (bilgi)</th><th>Toplam</th><th>Kasadan Çıkan</th><th>İade</th><th>Fark</th><th>Durum</th><th>Son Gönderim</th><th>İşlem</th>
+          <th>Kasa</th><th>Personel</th><th>Nakit (AdBlue düşülmüş)</th><th>Kasadan Çıkan</th><th>Kredi Kartı</th>
+          <th>AdBlue</th><th>Fiş İptal (bilgi)</th><th>Toplam</th><th>İade</th><th>Fark</th><th>Durum</th><th>Son Gönderim</th><th>İşlem</th>
         </tr>
       </thead>
       <tbody id="govde"></tbody>
       <tfoot>
         <tr>
           <td>Genel Toplam</td><td></td>
-          <td id="gNakit">-</td><td id="gKart">-</td><td id="gAdblue">-</td><td id="gFis">-</td>
-          <td class="genel" id="gToplam">-</td><td id="gCikan">-</td><td id="gIade">-</td><td id="gFark">-</td><td></td><td></td><td></td>
+          <td id="gNakit">-</td><td id="gCikan">-</td><td id="gKart">-</td><td id="gAdblue">-</td><td id="gFis">-</td>
+          <td class="genel" id="gToplam">-</td><td id="gIade">-</td><td id="gFark">-</td><td></td><td></td><td></td>
         </tr>
       </tfoot>
     </table>
@@ -546,11 +546,11 @@
         <td class="kasa">${k.ad}</td>
         <td style="color:${KASA_RENKLERI[k.id]}">${personel}</td>
         <td>${para.format(h.net)}</td>
+        <td>${para.format(h.cikan)}</td>
         <td>${para.format(h.kart)}</td>
         <td>${para.format(h.adblue)}</td>
         <td>${para.format(h.fis)}</td>
         <td>${para.format(h.toplam)}</td>
-        <td>${para.format(h.cikan)}</td>
         <td class="iade-hucre" onclick="iadeDetayAc('${k.id}')" title="İade detayı için tıklayın">${para.format(iadeTop)}</td>
         <td class="fark ${f.sinif}">${f.metin}</td>
         <td>${kayit.kilitli ? `<b style="color:var(--danger)">Kilitli</b> <button onclick="kilidiAc('${k.id}')">Kilidi Aç</button>` : 'Açık'}</td>
