@@ -207,8 +207,8 @@
           <input type="text" id="banka" class="tutar" inputmode="decimal">
         </div>
         <div class="alan">
-          <label for="elden">Elden alacağı (₺) · otomatik</label>
-          <input type="text" id="elden" class="tutar" readonly>
+          <label for="elden">Elden alacağı (₺) · maaş − banka, değiştirilebilir</label>
+          <input type="text" id="elden" class="tutar" inputmode="decimal">
         </div>
       </div>
       <div class="iki">
@@ -495,8 +495,7 @@
     secili.avans = pf($('avans').value);
     secili.iban = $('iban').value.trim();
     $('bankaNet').value = sayi(secili.banka - secili.avans);
-    secili.elden = secili.maas - secili.banka; // otomatik: maaş − bankaya yatan
-    $('elden').value = sayi(secili.elden);
+    secili.elden = pf($('elden').value); // elle girilebilir; maaş/banka değişince otomatik güncellenir
     $('kidem').value = kidemMetni(secili.iseGiris, $('donem').value);
 
     const h = hesapla(secili);
@@ -716,11 +715,19 @@
   $('donem').addEventListener('change', async () => { await donemVerisiYukle(); formuYaz(); });
   $('calismaSaat').addEventListener('input', guncelle);
   $('iseGiris').addEventListener('input', guncelle);
+  // Maaş veya banka değişince elden alacağı (maaş − banka) otomatik yeniden hesaplanır; elle de değiştirilebilir
+  const eldenOtomatikYaz = () => { $('elden').value = sayi(pf($('maas').value) - pf($('banka').value)); };
   ['maas', 'devamsiz', 'banka', 'avans'].forEach(id => {
     const el = $(id);
-    el.addEventListener('input', guncelle);
-    el.addEventListener('blur', () => { el.value = sayi(pf(el.value)); guncelle(); });
+    el.addEventListener('input', () => { if (id === 'maas' || id === 'banka') eldenOtomatikYaz(); guncelle(); });
+    el.addEventListener('blur', () => {
+      el.value = sayi(pf(el.value));
+      if (id === 'maas' || id === 'banka') eldenOtomatikYaz();
+      guncelle();
+    });
   });
+  $('elden').addEventListener('input', guncelle);
+  $('elden').addEventListener('blur', () => { $('elden').value = sayi(pf($('elden').value)); guncelle(); });
 
   // ---- Başlat (yalnızca giriş yapıldıktan sonra) ----
   let basladi = false;
