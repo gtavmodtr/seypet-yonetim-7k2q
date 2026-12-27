@@ -593,8 +593,9 @@
     const gf = farkHucre(gF);
     // Açık ve fazla toplamları ayrı ayrı gösterilir
     const gfEl = document.getElementById('gFark');
-    gfEl.innerHTML = '<div style="color:var(--danger)">Açık: -' + para.format(gAc) + '</div>' +
-                     '<div style="color:var(--warn)">Fazla: +' + para.format(gFz) + '</div>';
+    gfEl.innerHTML = '<span style="display:flex;justify-content:flex-end;gap:12px;flex-wrap:wrap">' +
+                     '<span style="color:var(--danger)">Açık: -' + para.format(gAc) + '</span>' +
+                     '<span style="color:var(--warn)">Fazla: +' + para.format(gFz) + '</span></span>';
     gfEl.className = '';
 
     document.getElementById('oToplam').textContent = para.format(gT);
