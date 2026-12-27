@@ -593,8 +593,9 @@
 
     document.getElementById('oToplam').textContent = para.format(gT);
     document.getElementById('oFark').innerHTML =
-      '<div style="color:var(--danger)">Açık: -' + para.format(gAc) + '</div>' +
-      '<div style="color:var(--warn)">Fazla: +' + para.format(gFz) + '</div>';
+      '<span style="display:flex;gap:16px;flex-wrap:wrap;font-size:0.95rem">' +
+      '<span style="color:var(--danger)">Açık: -' + para.format(gAc) + '</span>' +
+      '<span style="color:var(--warn)">Fazla: +' + para.format(gFz) + '</span></span>';
     document.getElementById('oKasa').textContent = gelen + ' / ' + KASALAR.length;
   }
 
