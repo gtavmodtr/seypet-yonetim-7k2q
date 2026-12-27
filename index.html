@@ -294,7 +294,7 @@
         <thead>
           <tr>
             <th>Personel</th><th>Kasalar</th><th>Nakit (AdBlue düşülmüş)</th><th>Kredi Kartı</th><th>AdBlue (bilgi, toplama dahil değil)</th>
-            <th>Toplam</th><th>TEKEL %0</th><th>GIDA %1</th><th>İÇECEK %10</th><th>MUH.MAL %20</th><th>Fiş İptal (bilgi)</th><th>Gün</th><th>İade</th><th>Fark</th><th>Ek Açık / Fazla</th><th>Net</th>
+            <th>Toplam</th><th>TEKEL %0</th><th>GIDA %1</th><th>İÇECEK %10</th><th>MUH.MAL %20</th><th>Fiş İptal (bilgi)</th><th>Gün</th><th>İade</th><th>Ek Açık / Fazla</th><th>Net</th>
           </tr>
         </thead>
         <tbody id="raporGovde"></tbody>
@@ -303,7 +303,7 @@
             <td>Genel Toplam</td><td></td>
             <td id="rNakit">-</td><td id="rKart">-</td><td id="rAdblue">-</td>
             <td class="genel" id="rToplam">-</td>
-            <td id="rTekel">-</td><td id="rGida">-</td><td id="rIcecek">-</td><td id="rMuh">-</td><td id="rFis">-</td><td id="rGun">-</td><td id="rIade">-</td><td id="rFark">-</td><td id="rManuel">-</td><td id="rNet">-</td>
+            <td id="rTekel">-</td><td id="rGida">-</td><td id="rIcecek">-</td><td id="rMuh">-</td><td id="rFis">-</td><td id="rGun">-</td><td id="rIade">-</td><td id="rManuel">-</td><td id="rNet">-</td>
           </tr>
         </tfoot>
       </table>
@@ -747,7 +747,7 @@
         <td>${para.format(r.nakit)}</td><td>${para.format(r.kart)}</td><td>${para.format(r.adblue)}</td>
         <td>${para.format(r.toplam)}</td>
         <td>${para.format(r.tekel)}</td><td>${para.format(r.gida)}</td>
-        <td>${para.format(r.icecek)}</td><td>${para.format(r.muh)}</td><td>${para.format(r.fis)}</td><td>${r.gun}</td><td>${para.format(r.iade)}</td><td class="fark ${farkHucre(r.fark).sinif}">${farkHucre(r.fark).metin}</td><td>${para.format(r.manuel)}</td><td class="fark ${farkHucre(r.fark + r.manuel).sinif}">${farkHucre(r.fark + r.manuel).metin}</td>`;
+        <td>${para.format(r.icecek)}</td><td>${para.format(r.muh)}</td><td>${para.format(r.fis)}</td><td>${r.gun}</td><td>${para.format(r.iade)}</td><td>${para.format(r.manuel)}</td><td class="fark ${farkHucre(r.fark + r.manuel).sinif}">${farkHucre(r.fark + r.manuel).metin}</td>`;
       govde.appendChild(tr);
     });
 
@@ -762,7 +762,6 @@
     document.getElementById('rFis').textContent = para.format(top.fis);
     document.getElementById('rGun').textContent = top.gun;
     document.getElementById('rIade').textContent = para.format(top.iade);
-    document.getElementById('rFark').textContent = farkHucre(top.fark).metin;
     document.getElementById('rManuel').textContent = para.format(top.manuel);
     document.getElementById('rNet').textContent = farkHucre(top.fark + top.manuel).metin;
   }
@@ -804,9 +803,9 @@
     if (!raporVeri) { uyari('Önce raporu getirin.'); return; }
     const sayi = v => Number(v).toFixed(2).replace('.', ',');
     const satirlar = [['Personel', 'Kasalar', 'Nakit (AdBlue düşülmüş)', 'Kredi Kartı', 'AdBlue (bilgi, toplama dahil değil)', 'Toplam',
-                       'TEKEL %0', 'GIDA %1', 'İÇECEK %10', 'MUH.MAL %20', 'Fiş İptal (bilgi)', 'Gün', 'İade', 'Fark', 'Ek Açık / Fazla', 'Net']];
+                       'TEKEL %0', 'GIDA %1', 'İÇECEK %10', 'MUH.MAL %20', 'Fiş İptal (bilgi)', 'Gün', 'İade', 'Ek Açık / Fazla', 'Net']];
     raporVeri.forEach(r => satirlar.push([r.personel, r.kasalar, sayi(r.nakit), sayi(r.kart), sayi(r.adblue),
-      sayi(r.toplam), sayi(r.tekel), sayi(r.gida), sayi(r.icecek), sayi(r.muh), sayi(r.fis), r.gun, sayi(r.iade), sayi(r.fark), sayi(r.manuel), sayi(r.fark + r.manuel)]));
+      sayi(r.toplam), sayi(r.tekel), sayi(r.gida), sayi(r.icecek), sayi(r.muh), sayi(r.fis), r.gun, sayi(r.iade), sayi(r.manuel), sayi(r.fark + r.manuel)]));
     const csv = '\ufeff' + satirlar.map(s => s.map(x => '"' + String(x).replace(/"/g, '""') + '"').join(';')).join('\r\n');
     const link = document.createElement('a');
     link.href = URL.createObjectURL(new Blob([csv], { type: 'text/csv;charset=utf-8' }));
