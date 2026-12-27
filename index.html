@@ -727,8 +727,8 @@
       gruplar[ad].manuel += pf(String(a.tutar));
     });
     return Object.values(gruplar)
-      .sort((a, b) => a.kasalar.localeCompare(b.kasalar, 'tr') || a.personel.localeCompare(b.personel, 'tr'))
-      .map(g => ({ ...g, kasalar: [...g.kasaSet].join(', ') }));
+      .map(g => ({ ...g, kasalar: [...g.kasaSet].join(', ') }))
+      .sort((a, b) => a.kasalar.localeCompare(b.kasalar, 'tr') || a.personel.localeCompare(b.personel, 'tr'));
   }
 
   function raporuCiz(rows) {
