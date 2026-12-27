@@ -272,7 +272,7 @@
       <div style="overflow-x:auto">
         <table>
           <thead>
-            <tr><th>Personel</th><th>IBAN</th><th>Şube</th><th>1 Aylık Maaş</th><th>Bankaya Yatan (Net, Avans Düşülmüş)</th><th>Elden Alacağı (Açık ve Devamsızlık Düşülmüş)</th><th>Avans</th><th>Devamsızlık Tutarı</th><th>Toplam Açık</th></tr>
+            <tr><th>Personel</th><th>IBAN</th><th style="text-align:left">Şube</th><th>1 Aylık Maaş</th><th>Bankaya Yatan (Net, Avans Düşülmüş)</th><th>Elden Alacağı (Açık ve Devamsızlık Düşülmüş)</th><th>Avans</th><th>Devamsızlık Tutarı</th><th>Toplam Açık</th></tr>
           </thead>
           <tbody id="ozetGovde"></tbody>
           <tfoot><tr id="ozetToplam"></tr></tfoot>
@@ -536,7 +536,7 @@
       T.avans += p.avans; T.dev += h.devamsizTutar; T.acik += h.acikToplam;
       const renk = KASA_RENK[p.kasa_id] || '#e2e8f0';
       return `<tr class="sec ${secili && p.id === secili.id ? 'aktif' : ''}" data-id="${p.id}">
-        <td style="color:${renk};font-weight:700">${p.ad}</td><td style="white-space:nowrap;font-family:Consolas,monospace;font-size:12px">${p.iban || '-'}</td><td style="color:${renk};font-weight:700">${p.sube}</td><td>${sayi(p.maas)}</td><td>${sayi(bankaNet)}</td>
+        <td style="color:${renk};font-weight:700">${p.ad}</td><td style="white-space:nowrap;font-family:Consolas,monospace;font-size:12px">${p.iban || '-'}</td><td style="color:${renk};font-weight:700;text-align:left">${p.sube}</td><td>${sayi(p.maas)}</td><td>${sayi(bankaNet)}</td>
         <td>${sayi(h.eldenNet)}</td><td>${sayi(p.avans)}</td><td class="d-neg">${sayi(h.devamsizTutar)}</td>
         <td class="d-neg">${sayi(h.acikToplam)}</td></tr>`;
     }).join('');
